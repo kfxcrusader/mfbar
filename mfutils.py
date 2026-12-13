@@ -563,11 +563,17 @@ class App(Gtk.Application):
         s.add("osd", self.command_osd)
         s.add("power", lambda a: (GLib.idle_add(lambda: (self.desktop.power(), False)[1]), "opening power menu")[1])
         s.add("launcher", lambda a: (GLib.idle_add(lambda: (self.desktop.launcher(), False)[1]), "opening launcher")[1])
-        s.add("clipboard", lambda a: (GLib.idle_add(lambda: (self.desktop.clipboard(), False)[1]), "opening clipboard")[1])
+        s.add("clipboard", self.command_clipboard)
         s.add("emoji", lambda a: (GLib.idle_add(lambda: (self.desktop.emoji(), False)[1]), "opening emoji picker")[1])
         s.add("keybinds", lambda a: (GLib.idle_add(lambda: (self.desktop.keybinds(), False)[1]), "opening keybind cheatsheet")[1])
         try: s.start()
         except Exception as e: print("mfutils: control socket disabled:", e)
+
+    def command_clipboard(self, args):
+        if args.strip() == "clear":
+            return self.desktop.clear_clipboard()
+        GLib.idle_add(lambda: (self.desktop.clipboard(), False)[1])
+        return "opening clipboard"
 
     def command_osd(self, args):
         message = args.strip() or "mfutils"
