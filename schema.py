@@ -1,7 +1,7 @@
 """Describes every option the settings menu can edit. The menu is generated from this list,
 so a new option only needs an entry here."""
 SIDES = ["off", "left", "center", "right"]
-BUILTIN_MODULES = ["workspaces", "clock", "cpu", "ram", "battery", "uptime"]
+BUILTIN_MODULES = ["workspaces", "clock", "cpu", "ram", "battery", "network", "uptime"]
 
 def opt(key, type, label, default, desc="", **kw):
     return {"key": key, "type": type, "label": label, "default": default, "desc": desc, **kw}
