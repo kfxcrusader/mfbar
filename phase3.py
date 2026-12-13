@@ -54,9 +54,16 @@ class Phase3Services:
             except Exception:
                 pass
         self.sources.clear()
-        for win in list(self.windows.values()):
-            win.destroy()
+        for value in list(self.windows.values()):
+            if isinstance(value, Gtk.Window):
+                value.destroy()
         self.windows.clear()
+        if getattr(self, "telemetry_timer", 0):
+            try:
+                GLib.source_remove(self.telemetry_timer)
+            except Exception:
+                pass
+            self.telemetry_timer = 0
         if self._widget_window:
             self._widget_window.destroy()
             self._widget_window = None
@@ -274,8 +281,8 @@ class Phase3Services:
             row.append(Gtk.Label(label=title, xalign=0, hexpand=True))
             value = Gtk.Label(label="—", xalign=1); value.add_css_class("mf3-value")
             row.append(value); root.append(row); labels[key] = value
-        self.windows["telemetry_labels"] = labels
-        self.windows["telemetry_timer"] = GLib.timeout_add_seconds(1, self._refresh_telemetry, labels)
+        self.telemetry_labels = labels
+        self.telemetry_timer = GLib.timeout_add_seconds(1, self._refresh_telemetry, labels)
         win.connect("close-request", lambda *_: self._close_telemetry(labels))
         win.set_child(root); win.present()
         self._refresh_telemetry(labels)
@@ -295,10 +302,10 @@ class Phase3Services:
         return True
 
     def _close_telemetry(self, labels):
-        timer = self.windows.pop("telemetry_timer", None)
-        if timer:
-            GLib.source_remove(timer)
-        self.windows.pop("telemetry_labels", None)
+        if getattr(self, "telemetry_timer", 0):
+            GLib.source_remove(self.telemetry_timer)
+            self.telemetry_timer = 0
+        self.telemetry_labels = None
         self.windows.pop("telemetry", None)
         return False
 
