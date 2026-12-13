@@ -208,7 +208,13 @@ class WidgetEngine:
             return Gtk.Box(vexpand=True)
         if kind == "label":
             label = Gtk.Label(xalign=0, wrap=True)
-            self._set_styled_text(label, item.get("text", ""), item)
+            def update_label():
+                text = time.strftime(str(item.get("text", ""))) if item.get("strftime") else item.get("text", "")
+                self._set_styled_text(label, text, item)
+                return True
+            update_label()
+            if item.get("strftime"):
+                self.sources.append(GLib.timeout_add_seconds(60, update_label))
             return label
         if kind == "clock":
             label = Gtk.Label(xalign=0)
