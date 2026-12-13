@@ -476,7 +476,9 @@ class App(Gtk.Application):
         self.state = StateStore()
         self.providers = ProviderManager(self.state)
         from desktop import DesktopServices
+        from phase3 import Phase3Services
         self.desktop = DesktopServices(self)
+        self.phase3 = Phase3Services(self, self.state)
         self.bars, self.bar, self.css_provider = {}, None, None
 
     def apply_css(self):
@@ -511,6 +513,7 @@ class App(Gtk.Application):
         self.bar = next(iter(self.bars.values()))
         self.providers.start()
         self.desktop.start()
+        self.phase3.start()
         for bar in self.bars.values(): bar.present()
         sig_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1,
                 lambda *a: (GLib.idle_add(lambda: (self.reload_config(), False)[1]), True)[1])
@@ -538,6 +541,7 @@ class App(Gtk.Application):
         return f"reloaded {len(new_bars)} bar(s)"
 
     def do_shutdown(self):
+        self.phase3.stop()
         self.desktop.stop()
         self.providers.stop()
         if hasattr(self, "ipc"): self.ipc.close()
@@ -566,8 +570,21 @@ class App(Gtk.Application):
         s.add("clipboard", self.command_clipboard)
         s.add("emoji", lambda a: (GLib.idle_add(lambda: (self.desktop.emoji(), False)[1]), "opening emoji picker")[1])
         s.add("keybinds", lambda a: (GLib.idle_add(lambda: (self.desktop.keybinds(), False)[1]), "opening keybind cheatsheet")[1])
+        s.add("control", lambda a: (GLib.idle_add(lambda: (self.phase3.control_center(), False)[1]), "opening control center")[1])
+        s.add("media", lambda a: (GLib.idle_add(lambda: (self.phase3.media_controls(), False)[1]), "opening media controls")[1])
+        s.add("telemetry", lambda a: (GLib.idle_add(lambda: (self.phase3.telemetry(), False)[1]), "opening telemetry")[1])
+        s.add("widgets", lambda a: (GLib.idle_add(lambda: (self.phase3.widgets(), False)[1]), "toggling desktop widgets")[1])
+        s.add("nightlight", self.command_nightlight)
         try: s.start()
         except Exception as e: print("mfutils: control socket disabled:", e)
+
+    def command_nightlight(self, args):
+        value = args.strip().lower()
+        if value not in ("", "toggle", "on", "off"):
+            return "usage: mfutils nightlight [on|off|toggle]"
+        enabled = None if value in ("", "toggle") else value == "on"
+        GLib.idle_add(lambda: (self.phase3.toggle_night_light(enabled), False)[1])
+        return "updating night light"
 
     def command_clipboard(self, args):
         if args.strip() == "clear":
