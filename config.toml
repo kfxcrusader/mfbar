@@ -110,3 +110,12 @@ items = [
   { label = "Reboot", cmd = "systemctl reboot" },
   { label = "Off", cmd = "systemctl poweroff" },
 ]
+
+# Optional commands for the mfutils power menu.
+[power]
+lock = ["loginctl", "lock-session"]
+suspend = ["systemctl", "suspend"]
+# Set logout to the command your compositor provides.
+logout = []
+reboot = ["systemctl", "reboot"]
+poweroff = ["systemctl", "poweroff"]
