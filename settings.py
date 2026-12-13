@@ -135,7 +135,7 @@ class Settings(Gtk.Application):
 
     def flush(self):
         self.store.save()
-        try: ipc.send("reload"); self.status.set_text("Saved. The bar is reloading.")
+        try: ipc.send("reload"); self.status.set_text("Saved. Changes applied to the running bar.")
         except OSError: self.status.set_text("Saved. mfutils isn't running; start it to see the changes.")
 
     def on_close(self, _win):
