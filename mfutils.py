@@ -92,18 +92,27 @@ class Module:
     def __init__(self, cfg):
         self.cfg, self.text, self.layout, self.bar, self.parent = cfg, "", None, None, None
         self.state, self.name, self.subscriptions = None, None, []
+        self.pending_watches = []
         self.x = self.w = self.tw = 0
     def publish(self, key, value):
         if self.state: self.state.set(key, value)
     def watch(self, key, callback, immediate=False):
-        if not self.state: return None
+        if not self.state:
+            self.pending_watches.append((key, callback, immediate))
+            return None
         sub = self.state.subscribe(key, callback, immediate)
         self.subscriptions.append(sub)
         return sub
+    def attach_state(self):
+        if self.state:
+            for key, callback, immediate in self.pending_watches:
+                self.subscriptions.append(self.state.subscribe(key, callback, immediate))
+        self.pending_watches.clear()
     def unwatch_all(self):
         if self.state:
             for sub in self.subscriptions: self.state.unsubscribe(sub)
         self.subscriptions.clear()
+        self.pending_watches.clear()
     def update(self): pass
     def press(self, x, button): return False   # x is relative to the text's left edge; True = handled
     def wheel(self, dy): return False         # scroll hook; True = handled
@@ -286,12 +295,14 @@ class Bar(Gtk.Window):
                 mc = cfg.get("modules", {}).get(name, {}); cls = REGISTRY.get(mc.get("type", name))
                 if not cls: print(f"mfutils: unknown module '{name}'"); continue
                 m = cls(mc); m.bar, m.state, m.name = self, state, name
+                m.attach_state()
                 self.sides[side].append(m); self.mods.append(m)
                 if isinstance(m, Combo):
                     for kn in mc.get("modules", []):
                         kc = cfg.get("modules", {}).get(kn, {}); kcls = REGISTRY.get(kc.get("type", kn))
                         if kcls:
                             k = kcls(kc); k.bar, k.parent, k.state, k.name = self, m, state, kn
+                            k.attach_state()
                             m.kids.append(k)
                         else: print(f"mfutils: unknown module '{kn}' in combo")
                 m.update(); self.timer_ids.append(GLib.timeout_add(int(mc.get("interval", m.interval) * 1000), lambda m=m: (m.update(), True)[1]))
