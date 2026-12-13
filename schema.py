@@ -10,6 +10,8 @@ PAGES = [
     {"id": "look", "title": "Bar look", "options": [
         opt("style.position", "choice", "Position", "top", "Which screen edge the bar sits on", choices=["top", "bottom"]),
         opt("style.height", "int", "Height", 36, "Pixels. 14 to 20 makes a thin bar", min=8, max=100),
+        opt("style.auto_hide", "bool", "Auto-hide bar", False, "Reveal the bar when the pointer reaches its screen edge"),
+        opt("style.auto_hide_delay", "int", "Auto-hide delay", 900, "Milliseconds before the bar hides", min=150, max=5000, step=100),
         opt("style.font", "str", "Font", "Sans 10", 'A font name and size, such as "monospace 7"'),
         opt("style.bg", "color", "Background", "#11111bf2"),
         opt("style.fg", "color", "Text color", "#cdd6f4"),
