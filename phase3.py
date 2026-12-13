@@ -69,7 +69,7 @@ class Phase3Services:
             self._widget_window = None
         if self.css:
             try:
-                Gtk.StyleContext.remove_provider_for_display(self.app.get_display(), self.css)
+                Gtk.StyleContext.remove_provider_for_display(Gdk.Display.get_default(), self.css)
             except Exception:
                 pass
             self.css = None
