@@ -1,0 +1,141 @@
+"""Parsing, validation and persistence for declarative desktop widgets."""
+import os
+import tempfile
+import tomllib
+
+from config import CONF
+
+WIDGETS_FILE = os.path.join(CONF, "widgets.toml")
+
+WIDGET_KEYS = {
+    "title", "enabled", "anchor", "width", "height", "margin", "background",
+    "foreground", "padding", "gap", "columns", "monitor",
+}
+ITEM_KEYS = {
+    "type", "text", "key", "format", "label", "command", "min", "max",
+    "show_value", "font_size", "color", "weight", "spacing",
+}
+ITEM_TYPES = {"label", "clock", "state", "progress", "button", "separator", "spacer"}
+
+
+class WidgetConfigError(ValueError):
+    pass
+
+
+def validate(data):
+    if not isinstance(data, dict):
+        raise WidgetConfigError("top-level TOML must contain tables")
+    widgets = data.get("widgets", {})
+    if not isinstance(widgets, dict):
+        raise WidgetConfigError("[widgets] must be a table")
+    for name, cfg in widgets.items():
+        if not name.replace("_", "").replace("-", "").isalnum():
+            raise WidgetConfigError(f"invalid widget name: {name}")
+        if not isinstance(cfg, dict):
+            raise WidgetConfigError(f"widgets.{name} must be a table")
+        unknown = set(cfg) - WIDGET_KEYS - {"items"}
+        if unknown:
+            raise WidgetConfigError(f"widgets.{name}: unknown options: {', '.join(sorted(unknown))}")
+        anchor = cfg.get("anchor", "top-right")
+        if anchor not in {"top-left", "top-right", "bottom-left", "bottom-right"}:
+            raise WidgetConfigError(f"widgets.{name}.anchor must be top-left, top-right, bottom-left or bottom-right")
+        for field, low, high in (("width", 240, 1200), ("height", 80, 1600),
+                                 ("margin", 0, 500), ("padding", 0, 80),
+                                 ("gap", 0, 80), ("columns", 1, 6), ("monitor", 0, 15)):
+            if field in cfg and (not isinstance(cfg[field], int) or isinstance(cfg[field], bool)
+                                 or not low <= cfg[field] <= high):
+                raise WidgetConfigError(f"widgets.{name}.{field} must be an integer from {low} to {high}")
+        if not isinstance(cfg.get("enabled", True), bool):
+            raise WidgetConfigError(f"widgets.{name}.enabled must be true or false")
+        items = cfg.get("items", [])
+        if not isinstance(items, list):
+            raise WidgetConfigError(f"widgets.{name}.items must be an array of tables")
+        for index, item in enumerate(items):
+            where = f"widgets.{name}.items[{index}]"
+            if not isinstance(item, dict):
+                raise WidgetConfigError(f"{where} must be a table")
+            unknown = set(item) - ITEM_KEYS
+            if unknown:
+                raise WidgetConfigError(f"{where}: unknown options: {', '.join(sorted(unknown))}")
+            kind = item.get("type", "label")
+            if kind not in ITEM_TYPES:
+                raise WidgetConfigError(f"{where}.type must be one of: {', '.join(sorted(ITEM_TYPES))}")
+            if kind == "state" and not isinstance(item.get("key"), str):
+                raise WidgetConfigError(f"{where}: state items require a string key")
+            if kind == "button" and not isinstance(item.get("command"), str):
+                raise WidgetConfigError(f"{where}: button items require a command")
+            if kind == "progress":
+                if not isinstance(item.get("key"), str):
+                    raise WidgetConfigError(f"{where}: progress items require a state key")
+                if item.get("min", 0) >= item.get("max", 100):
+                    raise WidgetConfigError(f"{where}: progress min must be lower than max")
+    return data
+
+
+def load(path=None):
+    path = path or WIDGETS_FILE
+    if not os.path.isfile(path):
+        return {"widgets": {}}
+    try:
+        with open(path, "rb") as stream:
+            return validate(tomllib.load(stream))
+    except tomllib.TOMLDecodeError as exc:
+        raise WidgetConfigError(f"invalid TOML: {exc}") from exc
+
+
+def save_text(text, path=None):
+    import tomllib
+    try:
+        data = validate(tomllib.loads(text))
+    except tomllib.TOMLDecodeError as exc:
+        raise WidgetConfigError(f"invalid TOML: {exc}") from exc
+    path = path or WIDGETS_FILE
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".widgets-", suffix=".toml", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text.rstrip() + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+    return data
+
+
+def example_text():
+    return '''# Declarative mfutils desktop widgets.
+# Save changes with: mfutils widget-editor
+
+[widgets.system]
+title = "SYSTEM"
+anchor = "top-right"
+width = 280
+padding = 14
+gap = 9
+background = "#11111bf2"
+foreground = "#cdd6f4"
+items = [
+  { type = "clock", format = "%H:%M:%S", font_size = 25, weight = "bold" },
+  { type = "label", text = "%A, %d %B", color = "#a6adc8" },
+  { type = "separator" },
+  { type = "state", key = "system.cpu", label = "CPU", format = "{}%" },
+  { type = "state", key = "system.memory", label = "Memory", format = "{}%" },
+  { type = "state", key = "system.battery", label = "Battery", format = "{}%" },
+  { type = "state", key = "system.network", label = "Network", format = "{}" },
+  { type = "progress", key = "system.cpu", label = "Processor", min = 0, max = 100 },
+]
+
+[widgets.shortcuts]
+title = "QUICK ACTIONS"
+anchor = "bottom-right"
+width = 240
+items = [
+  { type = "button", label = "Open control center", command = "mfutils control" },
+  { type = "button", label = "Open media controls", command = "mfutils media" },
+]
+'''
