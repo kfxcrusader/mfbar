@@ -45,11 +45,8 @@ type = "clock"
 fmt = "%a %H:%M:%S"
 
 [modules.network]
-type = "exec"
-cmd = "nmcli -t -f NAME connection show --active 2>/dev/null | head -n1"
-interval = 10
+type = "network"
 format = "NET {}"
-max_width = 180
 
 [modules.uptime]
 type = "uptime"
