@@ -1,0 +1,30 @@
+# Declarative mfutils desktop widgets.
+# Edit with: mfutils widget-editor
+
+[widgets.system]
+title = "SYSTEM"
+anchor = "top-right"
+width = 280
+padding = 14
+gap = 9
+background = "#11111bf2"
+foreground = "#cdd6f4"
+items = [
+  { type = "clock", format = "%H:%M:%S", font_size = 25, weight = "bold" },
+  { type = "label", text = "%A, %d %B", color = "#a6adc8" },
+  { type = "separator" },
+  { type = "state", key = "system.cpu", label = "CPU", format = "{}%" },
+  { type = "state", key = "system.memory", label = "Memory", format = "{}%" },
+  { type = "state", key = "system.battery", label = "Battery", format = "{}%" },
+  { type = "state", key = "system.network", label = "Network", format = "{}" },
+  { type = "progress", key = "system.cpu", label = "Processor", min = 0, max = 100 },
+]
+
+[widgets.shortcuts]
+title = "QUICK ACTIONS"
+anchor = "bottom-right"
+width = 240
+items = [
+  { type = "button", label = "Open control center", command = "mfutils control" },
+  { type = "button", label = "Open media controls", command = "mfutils media" },
+]
