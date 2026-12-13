@@ -132,6 +132,33 @@ Bind commands in your compositor to `mfutils launcher`, `mfutils clipboard`, `mf
 `mfutils power`, and `mfutils keybinds`. The notification service and clipboard watcher start with
 the main mfutils process and stop cleanly when it exits.
 
+## Phase 3 desktop integration
+
+Phase 3 adds an integrated control center and live desktop information surfaces:
+
+| Command | Purpose |
+|---|---|
+| `mfutils control` | Open the control center for audio, display brightness, media, night light and system status |
+| `mfutils media` | Open standalone MPRIS media controls |
+| `mfutils telemetry` | Open a live system telemetry window |
+| `mfutils widgets` | Toggle a small desktop clock/date/system widget |
+| `mfutils nightlight [on|off|toggle]` | Enable or disable a warm color temperature |
+| `mfutils island MESSAGE` | Show a compact top-center dynamic-island message |
+
+The control center and telemetry reuse the shared `StateStore`. CPU, memory, battery, uptime and network
+come from the existing providers. Audio volume is read and controlled with `wpctl`; display brightness
+uses `brightnessctl`; MPRIS media controls use `playerctl`. Night light uses `gammastep` and applies a
+4500K color temperature. These command-line utilities are optional: controls report unavailable values
+when their helper is not installed. Install the relevant Fedora packages with:
+
+```sh
+sudo dnf install playerctl wireplumber brightnessctl gammastep
+```
+
+Desktop widgets are user-invoked with `mfutils widgets`; they are not forced onto the desktop at startup.
+The dynamic island is currently a compact transient message surface, not yet a persistent media/status island.
+Auto-hide bars and richer device/network controls remain planned improvements.
+
 ## Config reference
 
 A config can use `[style]`, `[bar_bend]`, `[text_bend]`, `[layout]`, `[modules.NAME]`,
