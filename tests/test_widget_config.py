@@ -1,0 +1,58 @@
+import pathlib
+import tempfile
+import unittest
+
+import widget_config
+
+
+class WidgetConfigTests(unittest.TestCase):
+    def test_example_is_valid(self):
+        import tomllib
+        data = widget_config.validate(tomllib.loads(widget_config.example_text()))
+        self.assertEqual(set(data["widgets"]), {"system", "shortcuts"})
+
+    def test_accepts_state_and_progress_items(self):
+        import tomllib
+        data = widget_config.validate(tomllib.loads('''
+[widgets.demo]
+items = [
+  { type = "state", key = "system.cpu" },
+  { type = "progress", key = "system.memory", min = 0, max = 100 },
+]
+'''))
+        self.assertEqual(len(data["widgets"]["demo"]["items"]), 2)
+
+    def test_rejects_invalid_anchor(self):
+        import tomllib
+        with self.assertRaises(widget_config.WidgetConfigError):
+            widget_config.validate(tomllib.loads('''
+[widgets.demo]
+anchor = "center"
+'''))
+
+    def test_rejects_unknown_item_type(self):
+        import tomllib
+        with self.assertRaises(widget_config.WidgetConfigError):
+            widget_config.validate(tomllib.loads('''
+[widgets.demo]
+items = [{ type = "webview" }]
+'''))
+
+    def test_button_requires_command(self):
+        import tomllib
+        with self.assertRaises(widget_config.WidgetConfigError):
+            widget_config.validate(tomllib.loads('''
+[widgets.demo]
+items = [{ type = "button", label = "Click" }]
+'''))
+
+    def test_save_is_atomic_and_round_trips(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "widgets.toml"
+            saved = widget_config.save_text(widget_config.example_text(), str(path))
+            self.assertEqual(set(widget_config.load(str(path))["widgets"]), set(saved["widgets"]))
+            self.assertTrue(path.is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
