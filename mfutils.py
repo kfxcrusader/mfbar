@@ -258,6 +258,7 @@ class Bar(Gtk.Window):
         LS.set_exclusive_zone(self, self.h)
 
         self.sides, self.mods = {}, []
+        self.timer_ids = []
         for side in ("left", "center", "right"):
             self.sides[side] = []
             for name in cfg.get("layout", {}).get(side, []):
@@ -269,7 +270,7 @@ class Bar(Gtk.Window):
                         kc = cfg.get("modules", {}).get(kn, {}); kcls = REGISTRY.get(kc.get("type", kn))
                         if kcls: k = kcls(kc); k.bar, k.parent = self, m; m.kids.append(k)
                         else: print(f"mfutils: unknown module '{kn}' in combo")
-                m.update(); GLib.timeout_add(int(mc.get("interval", m.interval) * 1000), lambda m=m: (m.update(), True)[1])
+                m.update(); self.timer_ids.append(GLib.timeout_add(int(mc.get("interval", m.interval) * 1000), lambda m=m: (m.update(), True)[1]))
 
         self.da = Gtk.DrawingArea(hexpand=True); self.da.set_content_height(self.h + 2 * self.amp)
         self.da.set_draw_func(self.draw); self.da.connect("resize", self.on_resize); self.set_child(self.da)
@@ -280,6 +281,13 @@ class Bar(Gtk.Window):
         mo.connect("leave", lambda *a: self.set_hover(None)); self.da.add_controller(mo)
         sc = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
         sc.connect("scroll", self.on_scroll); self.da.add_controller(sc)
+
+    def stop(self):
+        """Stop module timers before this bar is replaced during a live reload."""
+        for source_id in self.timer_ids:
+            try: GLib.source_remove(source_id)
+            except Exception: pass
+        self.timer_ids.clear()
 
     # --- input
     def hit(self, x, y):
@@ -389,27 +397,68 @@ class Bar(Gtk.Window):
 
 # ---------------------------------------------------------------- app
 class App(Gtk.Application):
-    def __init__(self, cfg):
-        super().__init__(application_id="dev.mfutils"); self.cfg, self.bar = cfg, None
-    def do_activate(self):
-        if self.bar: return   # a second launch must not build a second bar
-        for p in (os.path.join(CONF, "style.css"), os.path.join(HERE, "style.css")):
-            if os.path.exists(p):
-                prov = Gtk.CssProvider(); prov.load_from_path(p)
-                Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    def __init__(self, cfg, explicit=None):
+        super().__init__(application_id="dev.mfutils")
+        self.cfg, self.explicit = cfg, explicit
+        self.bar, self.trays, self.css_provider = None, {}, None
+
+    def apply_css(self):
+        display = Gdk.Display.get_default()
+        if self.css_provider:
+            Gtk.StyleContext.remove_provider_for_display(display, self.css_provider)
+            self.css_provider = None
+        for path in (os.path.join(CONF, "style.css"), os.path.join(HERE, "style.css")):
+            if os.path.exists(path):
+                provider = Gtk.CssProvider()
+                provider.load_from_path(path)
+                Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+                self.css_provider = provider
                 break
-        self.bar = Bar(self, self.cfg); self.bar.present()
-        top = self.bar.h + self.bar.amp
-        self.trays = {n: Tray(self, c, top, self.bar.bottom) for n, c in self.cfg.get("trays", {}).items()}
-        sig_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, lambda *a: reexec())   # `pkill -USR1 -f mfutils.py` also reloads
+
+    def make_windows(self, cfg):
+        bar = Bar(self, cfg)
+        top = bar.h + bar.amp
+        trays = {n: Tray(self, c, top, bar.bottom) for n, c in cfg.get("trays", {}).items()}
+        return bar, trays
+
+    def do_activate(self):
+        if self.bar: return
+        self.apply_css()
+        self.bar, self.trays = self.make_windows(self.cfg)
+        self.bar.present()
+        sig_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1,
+                lambda *a: (GLib.idle_add(lambda: (self.reload_config(), False)[1]), True)[1])
         self.start_ipc()
+
+    def reload_config(self):
+        """Reload config, CSS, bar and trays in-process; keep the IPC socket alive."""
+        try:
+            cfg = config.load(self.explicit)
+            if not cfg:
+                return "error: no config found"
+            self.apply_css()
+            new_bar, new_trays = self.make_windows(cfg)
+        except Exception as e:
+            return f"error: reload failed: {e}"
+
+        old_bar, old_trays = self.bar, self.trays
+        self.cfg, self.bar, self.trays = cfg, new_bar, new_trays
+        new_bar.present()
+        if old_bar:
+            old_bar.stop()
+            old_bar.destroy()
+        for tray in old_trays.values():
+            tray.destroy()
+        return "reloaded"
+
     def start_ipc(self):
         s = self.ipc = ipc.Server()
-        s.add("reload", lambda a: (GLib.idle_add(reexec), "reloading")[1])
+        s.add("reload", lambda a: (GLib.idle_add(lambda: (self.reload_config(), False)[1]), "reloading")[1])
         s.add("quit", lambda a: (GLib.idle_add(self.quit), "bye")[1])
         s.add("modules", lambda a: "\n".join(f"{type(m).__name__:<10} {m.text!r}" for m in self.bar.mods))
         try: s.start()
         except Exception as e: print("mfutils: control socket disabled:", e)
+
     def toggle_tray(self, name, mod):
         tray = self.trays.get(name)
         if not tray: return
@@ -435,7 +484,7 @@ def main():
     cfg = config.load(explicit)
     if not cfg: sys.exit(f"no config found (looked in {config.CONF} and {HERE})")
     load_plugins()
-    App(cfg).run([sys.argv[0]])
+    App(cfg, explicit).run([sys.argv[0]])
 
 if __name__ == "__main__":
     main()
