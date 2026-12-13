@@ -13,7 +13,7 @@ import tomllib
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 from gi.repository import Gtk4LayerShell as LS
 
 CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mfutils")
@@ -109,7 +109,7 @@ class NotificationDaemon:
 
     def method_call(self, connection, sender, path, interface, method, params, invocation, data):
         if method == "GetCapabilities":
-            invocation.return_value(GLib.Variant("(as)", (["body", "body-markup"],)))
+            invocation.return_value(GLib.Variant("(as)", (["body"],)))
         elif method == "GetServerInformation":
             invocation.return_value(GLib.Variant("(ssss)", ("mfutils", "mfutils", "1.0", "1.2")))
         elif method == "Notify":
@@ -127,7 +127,7 @@ class NotificationDaemon:
 
     def display(self, nid, app, summary, body, icon, timeout):
         self.close(nid, 2, emit=False)
-        win = Gtk.Window(title=summary or app or "Notification")
+        win = Gtk.Window(application=self.manager.app, title=summary or app or "Notification")
         win.set_default_size(340, -1)
         win.set_resizable(False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
@@ -220,7 +220,7 @@ class DesktopServices:
         self.css_provider = Gtk.CssProvider()
         self.css_provider.load_from_data(css)
         Gtk.StyleContext.add_provider_for_display(
-            self.app.get_display(), self.css_provider,
+            Gdk.Display.get_default(), self.css_provider,
             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
 
     def stop(self):
@@ -238,7 +238,7 @@ class DesktopServices:
         if old:
             old.present()
             return None
-        win = Gtk.Window(title=title)
+        win = Gtk.Window(application=self.app, title=title)
         win.set_default_size(width, height)
         win.set_resizable(True)
         win.add_css_class("mfutils-panel")
@@ -250,7 +250,7 @@ class DesktopServices:
         key = "osd"
         old = self.windows.pop(key, None)
         if old: old.destroy()
-        win = Gtk.Window(title="mfutils OSD")
+        win = Gtk.Window(application=self.app, title="mfutils OSD")
         win.set_default_size(300, 64); win.set_resizable(False)
         win.add_css_class("mfutils-osd")
         LS.init_for_window(win); LS.set_layer(win, LS.Layer.OVERLAY)
