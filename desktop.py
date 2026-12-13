@@ -11,7 +11,9 @@ import tomllib
 
 import gi
 gi.require_version("Gtk", "4.0")
+gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gio, GLib, Gtk
+from gi.repository import Gtk4LayerShell as LS
 
 CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mfutils")
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
@@ -46,6 +48,14 @@ def _command(args):
         return subprocess.run(args, capture_output=True, text=True, timeout=3).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return ""
+
+
+def _copy_text(value):
+    try:
+        subprocess.run(["wl-copy"], input=value, text=True, timeout=3, check=True)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def _run(args):
@@ -129,6 +139,10 @@ class NotificationDaemon:
         box.append(head); box.append(text)
         win.set_child(box)
         win.add_css_class("mfutils-notification")
+        LS.init_for_window(win); LS.set_layer(win, LS.Layer.OVERLAY)
+        LS.set_anchor(win, LS.Edge.TOP, True); LS.set_anchor(win, LS.Edge.RIGHT, True)
+        LS.set_margin(win, LS.Edge.TOP, 18 + len(self.windows) * 110)
+        LS.set_margin(win, LS.Edge.RIGHT, 18)
         self.windows[nid] = win
         win.present()
         duration = 7000 if timeout < 0 else (timeout if timeout > 0 else 5000)
@@ -165,7 +179,11 @@ class DesktopServices:
         self.app = app
         self.windows = {}
         self.clipboard_items = []
-        self.clipboard_last = ""
+        try:
+            with open(HISTORY, encoding="utf-8") as f:
+                self.clipboard_items = [x for x in f.read().split("\n\n") if x][:50]
+        except OSError: pass
+        self.clipboard_last = self.clipboard_items[0] if self.clipboard_items else ""
         self.clipboard_thread = None
         self.clipboard_stop = threading.Event()
         self.notifications = NotificationDaemon(self)
@@ -203,6 +221,10 @@ class DesktopServices:
         win = Gtk.Window(title="mfutils OSD")
         win.set_default_size(300, 64); win.set_resizable(False)
         win.add_css_class("mfutils-osd")
+        LS.init_for_window(win); LS.set_layer(win, LS.Layer.OVERLAY)
+        LS.set_anchor(win, LS.Edge.TOP, True)
+        LS.set_anchor(win, LS.Edge.LEFT, True); LS.set_anchor(win, LS.Edge.RIGHT, True)
+        LS.set_margin(win, LS.Edge.TOP, 24)
         label = Gtk.Label(label=str(message)); label.set_margin_top(14)
         label.set_margin_bottom(14); label.set_margin_start(20); label.set_margin_end(20)
         label.add_css_class("osd-" + (level if level in ("info", "success", "warning") else "info"))
@@ -332,7 +354,7 @@ class DesktopServices:
             for row in self._rows(listing)])
         def copy(_list, row):
             if row:
-                _run(["wl-copy", row.value])
+                _copy_text(row.value)
                 win.close()
         listing.connect("row-activated", copy)
         win.set_child(root); win.present(); search.grab_focus()
@@ -353,7 +375,7 @@ class DesktopServices:
                            row_spacing=6, column_spacing=6)
         for value in emojis:
             button = Gtk.Button(label=value)
-            button.connect("clicked", lambda _b, v=value: ( _run(["wl-copy", v]), win.close()))
+            button.connect("clicked", lambda _b, v=value: ( _copy_text(v), win.close()))
             grid.append(button)
         win.set_child(grid); win.present()
         return "opened"
