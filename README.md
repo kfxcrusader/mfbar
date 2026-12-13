@@ -83,6 +83,54 @@ to `[layout]` in `config.toml` are ignored until you reset.
 
 Other commands (for widgets) will appear here later. You can bind any of them to a key in your compositor.
 
+## Phase 2 desktop services
+
+mfutils now includes a small desktop-services layer alongside the bar:
+
+| Command | Purpose |
+|---|---|
+| `mfutils power` | Power menu with confirmation before lock, suspend, logout, reboot or power off |
+| `mfutils osd MESSAGE` | Brief on-screen display |
+| `mfutils launcher` | Search and launch installed desktop applications |
+| `mfutils clipboard` | Search recent text clipboard history and copy an item back |
+| `mfutils emoji` | Pick an emoji and copy it to the clipboard |
+| `mfutils keybinds` | Search the keybinding cheatsheet |
+
+The notification service registers `org.freedesktop.Notifications` on the session D-Bus. Applications that
+use the freedesktop notification specification (including `notify-send`) can send notifications while
+mfutils is running. If another notification daemon already owns that D-Bus name, mfutils leaves it alone.
+
+Clipboard history uses `wl-paste` and `wl-copy` from `wl-clipboard`. It stores up to 50 recent text entries
+under `~/.local/state/mfutils/clipboard.json`; it does not store images or other binary clipboard data.
+Install `wl-clipboard` with your distribution's package manager if the clipboard command reports it missing.
+
+Power actions can be customized in `config.toml`. Commands are argument arrays (or shell strings) and
+the menu always asks for confirmation before running them:
+
+```toml
+[power]
+lock = ["loginctl", "lock-session"]
+suspend = ["systemctl", "suspend"]
+logout = ["swindle", "msg", "action", "quit"]
+reboot = ["systemctl", "reboot"]
+poweroff = ["systemctl", "poweroff"]
+```
+
+The keybind viewer checks `~/.config/mfutils/keybinds.toml` first, then common Swindle/Niri config paths.
+A portable explicit cheatsheet can be maintained with:
+
+```toml
+[keybinds]
+"Super + T" = "Open terminal"
+"Super + Space" = "Open mfutils launcher"
+"Super + V" = "Open clipboard history"
+"Super + E" = "Open emoji picker"
+```
+
+Bind commands in your compositor to `mfutils launcher`, `mfutils clipboard`, `mfutils emoji`,
+`mfutils power`, and `mfutils keybinds`. The notification service and clipboard watcher start with
+the main mfutils process and stop cleanly when it exits.
+
 ## Config reference
 
 A config can use `[style]`, `[bar_bend]`, `[text_bend]`, `[layout]`, `[modules.NAME]`,
@@ -361,5 +409,6 @@ pkill -USR1 -f mfutils.py
 
 ## Current limits
 
-Bars can be placed on the top or bottom edge of a selected monitor. mfutils still has no StatusNotifier
-system tray or notification daemon; those are planned for Phase 2.
+Bars can be placed on the top or bottom edge of a selected monitor. A StatusNotifier system tray is still
+planned for a later phase. Notification actions and image attachments are not yet implemented; current
+notifications support text summaries and bodies.
