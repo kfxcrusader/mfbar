@@ -312,6 +312,10 @@ class Bar(Gtk.Window):
             try: GLib.source_remove(source_id)
             except Exception: pass
         self.timer_ids.clear()
+        for m in self.mods:
+            m.unwatch_all()
+            if isinstance(m, Combo):
+                for child in m.kids: child.unwatch_all()
 
     # --- input
     def hit(self, x, y):
@@ -484,6 +488,13 @@ class App(Gtk.Application):
             for tray in bar.trays.values(): tray.destroy()
             bar.destroy()
         return f"reloaded {len(new_bars)} bar(s)"
+
+    def do_shutdown(self):
+        self.providers.stop()
+        for bar in self.bars.values():
+            bar.stop()
+            for tray in bar.trays.values(): tray.destroy()
+        Gtk.Application.do_shutdown(self)
 
     def start_ipc(self):
         s = self.ipc = ipc.Server()
