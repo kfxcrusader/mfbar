@@ -7,3 +7,33 @@ window.mfutils, window.pybar, window.tray { background: transparent; }
 .tray-body scale trough { background: #313244; min-height: 6px; }
 .tray-body scale highlight { background: #89b4fa; }
 .tray-up .tray-body { border: 2px solid #89b4fa; border-bottom: none; border-radius: 18px 18px 0 0; }
+
+/* Phase 2 desktop panels */
+window.mfutils-panel, window.mfutils-notification, window.mfutils-osd {
+    background: alpha(#11111b, .97);
+    color: #cdd6f4;
+    border: 1px solid #45475a;
+    border-radius: 14px;
+}
+window.mfutils-panel > box { padding: 12px; }
+.mfutils-panel button {
+    color: #cdd6f4;
+    background: #313244;
+    border: 1px solid #45475a;
+    border-radius: 9px;
+    padding: 8px 12px;
+}
+.mfutils-panel button:hover { background: #45475a; }
+.mfutils-panel entry, .mfutils-panel searchentry {
+    color: #cdd6f4;
+    background: #181825;
+    border: 1px solid #45475a;
+    border-radius: 8px;
+}
+.notification-title { font-weight: bold; color: #89b4fa; }
+.notification-body { color: #cdd6f4; }
+.mfutils-osd { border-color: #89b4fa; }
+.osd-success { color: #a6e3a1; font-weight: bold; }
+.osd-warning { color: #f9e2af; font-weight: bold; }
+.osd-info { color: #cdd6f4; font-weight: bold; }
+.keybind-key { color: #89b4fa; font-weight: bold; min-width: 130px; }
