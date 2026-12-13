@@ -191,11 +191,12 @@ def load_plugins():
 
 # ---------------------------------------------------------------- dropdown tray
 class Tray(Gtk.Window):
-    def __init__(self, app, cfg, top, bottom=False):
+    def __init__(self, app, cfg, top, bottom=False, monitor=None):
         super().__init__(application=app)
         self.add_css_class("tray"); bottom and self.add_css_class("tray-up"); self.cfg, self.dyn, self.busy, self.timer = cfg, [], False, 0
         self.width = cfg.get("width", 320)
         LS.init_for_window(self); LS.set_layer(self, LS.Layer.OVERLAY); LS.set_namespace(self, "mfutils-tray")
+        if monitor is not None: LS.set_monitor(self, monitor)
         edge = LS.Edge.BOTTOM if bottom else LS.Edge.TOP
         LS.set_anchor(self, edge, True); LS.set_anchor(self, LS.Edge.LEFT, True)
         LS.set_margin(self, edge, top + cfg.get("gap", 0))
@@ -283,8 +284,8 @@ class Bar(Gtk.Window):
         LS.init_for_window(self); LS.set_layer(self, LS.Layer.TOP); LS.set_namespace(self, f"mfutils-{name}")
         monitor_index = int(cfg.get("monitor", 0))
         monitors = Gdk.Display.get_default().get_monitors()
-        if 0 <= monitor_index < monitors.get_n_items():
-            LS.set_monitor(self, monitors.get_item(monitor_index))
+        self.monitor = monitors.get_item(monitor_index) if 0 <= monitor_index < monitors.get_n_items() else None
+        if self.monitor is not None: LS.set_monitor(self, self.monitor)
         for e in (LS.Edge.BOTTOM if self.bottom else LS.Edge.TOP, LS.Edge.LEFT, LS.Edge.RIGHT): LS.set_anchor(self, e, True)
         LS.set_exclusive_zone(self, self.h)
 
@@ -465,7 +466,7 @@ class App(Gtk.Application):
             bar_cfg = config.merge(base, override)
             bar = Bar(self, bar_cfg, name=name, state=self.state)
             top = bar.h + bar.amp
-            bar.trays = {n: Tray(self, c, top, bar.bottom) for n, c in bar_cfg.get("trays", {}).items()}
+            bar.trays = {n: Tray(self, c, top, bar.bottom, bar.monitor) for n, c in bar_cfg.get("trays", {}).items()}
             bars[name] = bar
         return bars
 
