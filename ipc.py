@@ -43,10 +43,11 @@ class Server:
         return True
 
     def close(self):
-        if self.sock:
-            try: self.sock.close()
-            except OSError: pass
-            self.sock = None
+        if not self.sock:
+            return
+        try: self.sock.close()
+        except OSError: pass
+        self.sock = None
         try: os.unlink(SOCK)
         except FileNotFoundError: pass
         except OSError: pass
