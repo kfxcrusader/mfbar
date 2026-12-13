@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mfutils: a hackable Wayland rice kit. Bar with bending shapes and text, marquees, dropdown trays,
 settings menu and a control socket."""
-import glob, importlib.util, math, os, signal, subprocess, sys, threading, time, tomllib
+import glob, importlib.util, json, math, os, signal, subprocess, sys, threading, time, tomllib
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
@@ -12,6 +12,8 @@ from gi.repository import Gtk4LayerShell as LS
 import cairo
 
 import config, ipc
+from state import StateStore
+from providers import ProviderManager
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONF = config.CONF
@@ -89,13 +91,27 @@ class Module:
     interval = 1.0
     def __init__(self, cfg):
         self.cfg, self.text, self.layout, self.bar, self.parent = cfg, "", None, None, None
+        self.state, self.name, self.subscriptions = None, None, []
         self.x = self.w = self.tw = 0
+    def publish(self, key, value):
+        if self.state: self.state.set(key, value)
+    def watch(self, key, callback, immediate=False):
+        if not self.state: return None
+        sub = self.state.subscribe(key, callback, immediate)
+        self.subscriptions.append(sub)
+        return sub
+    def unwatch_all(self):
+        if self.state:
+            for sub in self.subscriptions: self.state.unsubscribe(sub)
+        self.subscriptions.clear()
     def update(self): pass
     def press(self, x, button): return False   # x is relative to the text's left edge; True = handled
     def wheel(self, dy): return False         # scroll hook; True = handled
     def set(self, text):  # safe to call from GLib.idle_add
         if text != self.text:
             self.text, self.layout = text, None
+            if self.state and self.name:
+                self.state.set(f"modules.{self.name}", text)
             if self.parent: self.parent.render()
             da = getattr(self.bar, "da", None)   # the bar may still be under construction
             if da: da.queue_draw()
@@ -237,8 +253,9 @@ class Tray(Gtk.Window):
 
 # ---------------------------------------------------------------- the bar
 class Bar(Gtk.Window):
-    def __init__(self, app, cfg):
+    def __init__(self, app, cfg, name="main", state=None):
         super().__init__(application=app)
+        self.name, self.state, self.trays = name, state, {}
         self.add_css_class("mfutils"); self.add_css_class("pybar"); self.app = app   # "pybar" = legacy class for old style.css files
         st = self.st = cfg.get("style", {})
         self.h = st.get("height", 36)
@@ -253,7 +270,11 @@ class Bar(Gtk.Window):
         self.fg, self.border = c("fg", "#cdd6f4"), c("border", "#89b4fa")
         self.pill_bg, self.hover_bg = c("pill_bg", "#313244"), c("hover_bg", "#45475a")
 
-        LS.init_for_window(self); LS.set_layer(self, LS.Layer.TOP); LS.set_namespace(self, "mfutils")
+        LS.init_for_window(self); LS.set_layer(self, LS.Layer.TOP); LS.set_namespace(self, f"mfutils-{name}")
+        monitor_index = int(cfg.get("monitor", 0))
+        monitors = Gdk.Display.get_default().get_monitors()
+        if 0 <= monitor_index < monitors.get_n_items():
+            LS.set_monitor(self, monitors.get_item(monitor_index))
         for e in (LS.Edge.BOTTOM if self.bottom else LS.Edge.TOP, LS.Edge.LEFT, LS.Edge.RIGHT): LS.set_anchor(self, e, True)
         LS.set_exclusive_zone(self, self.h)
 
@@ -264,11 +285,14 @@ class Bar(Gtk.Window):
             for name in cfg.get("layout", {}).get(side, []):
                 mc = cfg.get("modules", {}).get(name, {}); cls = REGISTRY.get(mc.get("type", name))
                 if not cls: print(f"mfutils: unknown module '{name}'"); continue
-                m = cls(mc); m.bar = self; self.sides[side].append(m); self.mods.append(m)
+                m = cls(mc); m.bar, m.state, m.name = self, state, name
+                self.sides[side].append(m); self.mods.append(m)
                 if isinstance(m, Combo):
                     for kn in mc.get("modules", []):
                         kc = cfg.get("modules", {}).get(kn, {}); kcls = REGISTRY.get(kc.get("type", kn))
-                        if kcls: k = kcls(kc); k.bar, k.parent = self, m; m.kids.append(k)
+                        if kcls:
+                            k = kcls(kc); k.bar, k.parent, k.state, k.name = self, m, state, kn
+                            m.kids.append(k)
                         else: print(f"mfutils: unknown module '{kn}' in combo")
                 m.update(); self.timer_ids.append(GLib.timeout_add(int(mc.get("interval", m.interval) * 1000), lambda m=m: (m.update(), True)[1]))
 
@@ -400,7 +424,9 @@ class App(Gtk.Application):
     def __init__(self, cfg, explicit=None):
         super().__init__(application_id="dev.mfutils")
         self.cfg, self.explicit = cfg, explicit
-        self.bar, self.trays, self.css_provider = None, {}, None
+        self.state = StateStore()
+        self.providers = ProviderManager(self.state)
+        self.bars, self.bar, self.css_provider = {}, None, None
 
     def apply_css(self):
         display = Gdk.Display.get_default()
@@ -416,16 +442,24 @@ class App(Gtk.Application):
                 break
 
     def make_windows(self, cfg):
-        bar = Bar(self, cfg)
-        top = bar.h + bar.amp
-        trays = {n: Tray(self, c, top, bar.bottom) for n, c in cfg.get("trays", {}).items()}
-        return bar, trays
+        base = {k: v for k, v in cfg.items() if k != "bars"}
+        definitions = cfg.get("bars") or {"main": {}}
+        bars = {}
+        for name, override in definitions.items():
+            bar_cfg = config.merge(base, override)
+            bar = Bar(self, bar_cfg, name=name, state=self.state)
+            top = bar.h + bar.amp
+            bar.trays = {n: Tray(self, c, top, bar.bottom) for n, c in bar_cfg.get("trays", {}).items()}
+            bars[name] = bar
+        return bars
 
     def do_activate(self):
         if self.bar: return
         self.apply_css()
-        self.bar, self.trays = self.make_windows(self.cfg)
-        self.bar.present()
+        self.bars = self.make_windows(self.cfg)
+        self.bar = next(iter(self.bars.values()))
+        self.providers.start()
+        for bar in self.bars.values(): bar.present()
         sig_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1,
                 lambda *a: (GLib.idle_add(lambda: (self.reload_config(), False)[1]), True)[1])
         self.start_ipc()
@@ -437,35 +471,81 @@ class App(Gtk.Application):
             if not cfg:
                 return "error: no config found"
             self.apply_css()
-            new_bar, new_trays = self.make_windows(cfg)
+            new_bars = self.make_windows(cfg)
         except Exception as e:
             return f"error: reload failed: {e}"
 
-        old_bar, old_trays = self.bar, self.trays
-        self.cfg, self.bar, self.trays = cfg, new_bar, new_trays
-        new_bar.present()
-        if old_bar:
-            old_bar.stop()
-            old_bar.destroy()
-        for tray in old_trays.values():
-            tray.destroy()
-        return "reloaded"
+        old_bars = self.bars
+        self.cfg, self.bars = cfg, new_bars
+        self.bar = next(iter(new_bars.values()))
+        for bar in new_bars.values(): bar.present()
+        for bar in old_bars.values():
+            bar.stop()
+            for tray in bar.trays.values(): tray.destroy()
+            bar.destroy()
+        return f"reloaded {len(new_bars)} bar(s)"
 
     def start_ipc(self):
         s = self.ipc = ipc.Server()
         s.add("reload", lambda a: (GLib.idle_add(lambda: (self.reload_config(), False)[1]), "reloading")[1])
         s.add("quit", lambda a: (GLib.idle_add(self.quit), "bye")[1])
-        s.add("modules", lambda a: "\n".join(f"{type(m).__name__:<10} {m.text!r}" for m in self.bar.mods))
+        s.add("modules", lambda a: "\n".join(
+            f"[{bar.name}] {type(m).__name__:<10} {m.name}: {m.text!r}"
+            for bar in self.bars.values() for m in bar.mods))
+        s.add("bars", lambda a: "\n".join(
+            f"{name}: monitor={bar.cfg.get('monitor', 0)} position={'bottom' if bar.bottom else 'top'}"
+            for name, bar in self.bars.items()))
+        s.add("state", self.command_state)
+        s.add("profile", self.command_profile)
+        s.add("template", self.command_template)
         try: s.start()
         except Exception as e: print("mfutils: control socket disabled:", e)
 
+    def command_state(self, args):
+        key = args.strip()
+        values = self.state.snapshot()
+        if key:
+            if key not in values: return f"unknown state key: {key}"
+            return json.dumps({key: values[key]}, ensure_ascii=False, sort_keys=True)
+        return json.dumps(values, ensure_ascii=False, sort_keys=True)
+
+    def command_profile(self, args):
+        parts = args.split()
+        if not parts or parts[0] == "list":
+            names = config.list_profiles()
+            return "\n".join(names) if names else "no saved profiles"
+        action = parts[0]
+        if action == "save" and len(parts) == 2:
+            return config.save_profile(parts[1], self.explicit)
+        if action == "delete" and len(parts) == 2:
+            return config.delete_profile(parts[1])
+        if action == "use" and len(parts) == 2:
+            result = config.use_profile(parts[1])
+            if result.startswith("error:"): return result
+            GLib.idle_add(lambda: (self.reload_config(), False)[1])
+            return result + "; reloading"
+        return "usage: mfutils profile [list|save NAME|use NAME|delete NAME]"
+
+    def command_template(self, args):
+        parts = args.split()
+        if not parts or parts[0] == "list":
+            names = config.list_templates()
+            return "\n".join(names) if names else "no templates found"
+        if parts[0] == "use" and len(parts) == 2:
+            result = config.use_template(parts[1])
+            if result.startswith("error:"): return result
+            GLib.idle_add(lambda: (self.reload_config(), False)[1])
+            return result + "; reloading"
+        return "usage: mfutils template [list|use NAME]"
+
     def toggle_tray(self, name, mod):
-        tray = self.trays.get(name)
+        tray = mod.bar.trays.get(name)
         if not tray: return
-        for t in self.trays.values():
-            if t is not tray: t.close_tray()
+        for bar in self.bars.values():
+            for t in bar.trays.values():
+                if t is not tray: t.close_tray()
         if tray.rev.get_reveal_child(): tray.close_tray()
-        else: tray.open_at(mod.x + mod.w / 2, self.bar.da.get_width())
+        else: tray.open_at(mod.x + mod.w / 2, mod.bar.da.get_width())
 
 def main():
     args = sys.argv[1:]
