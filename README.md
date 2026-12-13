@@ -5,8 +5,8 @@
 A hackable Wayland desktop toolkit written in Python. It includes configurable status bars, a settings menu,
 a reactive state store, system providers, named profiles, multiple bars and a control socket.
 
-The bar It supports a bending bar edge, bending text,
-scrolling (marquee) text, dropdown trays, plugin modules, and a single TOML config.
+Bars support a bending edge, warped text, scrolling (marquee) modules, dropdown trays and plugins.
+A normal setup uses one TOML config; named bar sections can define multiple independent bars.
 
 Requires a compositor that supports `wlr-layer-shell` (dwl and its forks, Sway, Hyprland, KDE, ...),
 GTK4, `gtk4-layer-shell`, PyGObject, pycairo and Python 3.11+. The `workspaces` module also needs
@@ -40,8 +40,8 @@ then the config in the install folder. The same order applies to `style.css`.
 
 ## How it works
 
-- The bar is one GTK4 window turned into a layer-shell surface, anchored to the top (or bottom) edge,
-  stretched across the screen, with an exclusive zone equal to `height` so windows don't cover it.
+- Each bar is a GTK4 window turned into a layer-shell surface, anchored to the top or bottom edge of its
+  selected monitor, with an exclusive zone equal to `height` so windows don't cover it.
 - Everything inside it is drawn by hand with Cairo in one drawing area: the bar shape, the module
   boxes and the text. That is what makes bending shapes and warped text possible.
 - When something moves (a wave, a marquee), the bar redraws every frame. When nothing moves, it
@@ -49,7 +49,7 @@ then the config in the install folder. The same order applies to `style.css`.
 - Modules are small Python objects. Each refreshes on its own timer. `exec` modules run their
   command in a background thread, so a slow command never freezes the bar.
 - Dropdown trays are separate layer-shell windows with a slide animation.
-- A single config file (TOML) describes all of it.
+- One TOML config describes all bars, modules and trays; each named bar can override the shared defaults.
 
 ## Settings menu and control commands
 
@@ -85,8 +85,8 @@ Other commands (for widgets) will appear here later. You can bind any of them to
 
 ## Config reference
 
-A config is made of these sections: `[style]`, `[bar_bend]`, `[text_bend]`, `[layout]`,
-`[modules.NAME]` and `[trays.NAME]`. Colors are `"#RRGGBB"` or `"#RRGGBBAA"` (the last two
+A config can use `[style]`, `[bar_bend]`, `[text_bend]`, `[layout]`, `[modules.NAME]`,
+`[trays.NAME]` and optional `[bars.NAME]` tables. Colors are `"#RRGGBB"` or `"#RRGGBBAA"` (the last two
 digits are opacity).
 
 ### `[style]`
@@ -251,8 +251,9 @@ Trays are normal GTK widgets, so they are styled with CSS. Useful selectors: `wi
 
 Every running instance owns one shared, thread-safe state store. Values are published under names such as
 `system.cpu`, `system.memory`, `system.battery`, `system.uptime`, `system.clock` and `system.network`.
-Module text is also published as `modules.MODULE_NAME`. The built-in providers update these values
-automatically; consumers can subscribe instead of polling the same system information themselves.
+Module text is published under `bars.BAR_NAME.modules.MODULE_NAME`; `modules.MODULE_NAME` is also
+available as a convenience alias. The built-in providers update system values automatically; consumers
+can subscribe instead of polling the same system information themselves.
 
 Plugin modules receive `self.state` and can use `self.watch(key, callback, immediate=False)`,
 `self.publish(key, value)` and `self.unwatch_all()`. A callback receives `(key, value, version)`.
