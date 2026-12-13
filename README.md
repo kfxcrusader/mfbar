@@ -81,7 +81,7 @@ to `[layout]` in `config.toml` are ignored until you reset.
 | `mfutils quit` | stops it |
 | `mfutils help` | lists every command |
 
-Other commands (for widgets) will appear here later. You can bind any of them to a key in your compositor.
+Phase 2 and Phase 3 desktop commands are documented below. You can bind any of them to a key in your compositor.
 
 ## Phase 2 desktop services
 
@@ -173,6 +173,8 @@ digits are opacity).
 |---|---|---|
 | `position` | `"top"` | `"top"` or `"bottom"`. Trays open away from the bar. |
 | `height` | `36` | Bar height in px. Use 14 to 20 for a thin bar. |
+| `auto_hide` | `false` | Hide the bar until the pointer reaches its screen edge. |
+| `auto_hide_delay` | `900` | Milliseconds to wait before hiding after the pointer leaves. |
 | `font` | `"Sans 10"` | A Pango font string, such as `"monospace 7"`. The size has to fit the height. |
 | `bg` | `#11111bf2` | Bar background. |
 | `bg2` | none | If set, the bar becomes a vertical gradient from `bg` to `bg2`. |
