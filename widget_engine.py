@@ -24,6 +24,7 @@ class WidgetEngine:
         self.inspector = None
         self.inspector_timer = 0
         self.css = None
+        self.widget_css = []
         self._apply_css()
 
     def _apply_css(self):
@@ -86,6 +87,9 @@ class WidgetEngine:
             return str(value)
 
     def _clear_widgets(self):
+        for provider in self.widget_css:
+            Gtk.StyleContext.remove_provider_for_display(Gdk.Display.get_default(), provider)
+        self.widget_css.clear()
         for sub in self.subscriptions:
             self.state.unsubscribe(sub)
         self.subscriptions.clear()
@@ -130,6 +134,13 @@ class WidgetEngine:
             cfg.get("title", name), cfg.get("width", 280), cfg.get("height", 180),
             anchor, cfg.get("margin", 20), cfg.get("monitor", 0))
         win.add_css_class(f"mf4-widget-{name}")
+        bg, fg = cfg.get("background"), cfg.get("foreground")
+        if bg or fg:
+            provider = Gtk.CssProvider()
+            rules = f"window.mf4-widget-{name} {{" + (f" background-color: {bg};" if bg else "") + (f" color: {fg};" if fg else "") + " }"
+            provider.load_from_data(rules.encode())
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 4)
+            self.widget_css.append(provider)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=cfg.get("gap", 8))
         layout = cfg.get("layout", "vertical")
         if layout == "horizontal":
@@ -162,6 +173,18 @@ class WidgetEngine:
         win.connect("close-request", lambda _w, n=name: (self.windows.pop(n, None), False)[1])
         win.present()
 
+    @staticmethod
+    def _set_styled_text(label, text, item):
+        escaped = GLib.markup_escape_text(str(text))
+        attrs = []
+        if item.get("font_size"):
+            attrs.append(f'size="{int(item["font_size"]) * 1000}"')
+        if item.get("weight"):
+            attrs.append(f'weight="{item["weight"]}"')
+        if item.get("color"):
+            attrs.append(f'foreground="{item["color"]}"')
+        label.set_markup(f"<span {' '.join(attrs)}>{escaped}</span>" if attrs else escaped)
+
     def _make_item(self, item):
         kind = item.get("type", "label")
         if kind == "separator":
@@ -184,17 +207,14 @@ class WidgetEngine:
         if kind == "spacer":
             return Gtk.Box(vexpand=True)
         if kind == "label":
-            label = Gtk.Label(label=str(item.get("text", "")), xalign=0, wrap=True)
-            if item.get("color"):
-                label.add_css_class("mf4-muted")
-            if item.get("font_size"):
-                label.set_markup(f'<span size="{int(item["font_size"]) * 1000}">{GLib.markup_escape_text(str(item.get("text", "")))}</span>')
+            label = Gtk.Label(xalign=0, wrap=True)
+            self._set_styled_text(label, item.get("text", ""), item)
             return label
         if kind == "clock":
             label = Gtk.Label(xalign=0)
             pattern = item.get("format", "%H:%M")
             def update_clock():
-                label.set_text(time.strftime(pattern))
+                self._set_styled_text(label, time.strftime(pattern), item)
                 return True
             update_clock()
             self.sources.append(GLib.timeout_add_seconds(1, update_clock))
