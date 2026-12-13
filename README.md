@@ -33,7 +33,7 @@ bash install.sh --uninstall [--purge]   # --purge also deletes ~/.config/mfutils
 Config lookup order: a path given as the first argument, then `~/.config/mfutils/config.toml`,
 then the config in the install folder. The same order applies to `style.css`.
 
-**Reload** after editing: `pkill -USR1 -f mfutils.py` (the bar restarts itself).
+**Reload** after editing: `mfutils reload` or `pkill -USR1 -f mfutils.py`. The running process rebuilds the bar and trays in place; the control socket stays available.
 
 **Autostart:** use the full path to the launcher, because autostart often has a minimal `PATH`:
 `/home/YOU/.local/bin/mfutils`.
