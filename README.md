@@ -81,7 +81,7 @@ to `[layout]` in `config.toml` are ignored until you reset.
 | `mfutils quit` | stops it |
 | `mfutils help` | lists every command |
 
-Phase 2 and Phase 3 desktop commands are documented below. You can bind any of them to a key in your compositor.
+Phase 2, Phase 3 and Phase 4 desktop commands are documented below. You can bind any of them to a key in your compositor.
 
 ## Phase 2 desktop services
 
@@ -160,6 +160,41 @@ The dynamic island is currently a compact transient message surface, not yet a p
 Bars can opt into edge-triggered auto-hide with `[style]` options `auto_hide = true` and
 `auto_hide_delay = 900`; the settings menu exposes both controls. The hidden bar leaves a narrow edge
 trigger so it can be revealed again.
+
+## Phase 4 declarative widget engine
+
+Phase 4 introduces TOML-defined desktop widgets. The installer creates
+\`~/.config/mfutils/widgets.toml\` on first install without overwriting an existing file.
+
+| Command | Purpose |
+|---|---|
+| \`mfutils widgets\` | Toggle all enabled declarative desktop widgets |
+| \`mfutils widget-editor\` | Open the TOML editor, validate, save and preview changes |
+| \`mfutils widget-inspect\` | Inspect live reactive state values and filter by key |
+
+The widget runtime currently supports \`label\`, \`clock\`, \`state\`, \`progress\`, \`button\`,
+\`separator\` and \`spacer\` items. State items subscribe directly to the shared StateStore.
+Widget windows support four screen corners, dimensions, spacing and padding.
+
+Example:
+
+\`\`\`toml
+[widgets.system]
+title = "SYSTEM"
+anchor = "top-right"
+width = 280
+items = [
+  { type = "clock", format = "%H:%M:%S" },
+  { type = "state", key = "system.cpu", label = "CPU", format = "{}%" },
+  { type = "progress", key = "system.memory", label = "Memory" },
+  { type = "button", label = "Control Center", command = "mfutils control" },
+]
+\`\`\`
+
+Edit the file with \`mfutils widget-editor\`, choose **Validate**, then **Save and Preview**.
+The inspector shows the live state keys available to widgets. Button commands are executed by the
+user's shell, so only add commands you trust. The editor currently edits the TOML definition directly;
+drag-and-drop visual layout editing and richer widget containers are planned for the remainder of Phase 4.
 
 ## Config reference
 
