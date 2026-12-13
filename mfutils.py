@@ -120,6 +120,7 @@ class Module:
         if text != self.text:
             self.text, self.layout = text, None
             if self.state and self.name:
+                self.state.set(f"bars.{self.bar.name}.modules.{self.name}", text)
                 self.state.set(f"modules.{self.name}", text)
             if self.parent: self.parent.render()
             da = getattr(self.bar, "da", None)   # the bar may still be under construction
@@ -505,6 +506,7 @@ class App(Gtk.Application):
         for bar in self.bars.values():
             bar.stop()
             for tray in bar.trays.values(): tray.destroy()
+            bar.destroy()
         Gtk.Application.do_shutdown(self)
 
     def start_ipc(self):
@@ -542,7 +544,7 @@ class App(Gtk.Application):
         if action == "delete" and len(parts) == 2:
             return config.delete_profile(parts[1])
         if action == "use" and len(parts) == 2:
-            result = config.use_profile(parts[1])
+            result = config.use_profile(parts[1], self.explicit)
             if result.startswith("error:"): return result
             GLib.idle_add(lambda: (self.reload_config(), False)[1])
             return result + "; reloading"
@@ -554,7 +556,7 @@ class App(Gtk.Application):
             names = config.list_templates()
             return "\n".join(names) if names else "no templates found"
         if parts[0] == "use" and len(parts) == 2:
-            result = config.use_template(parts[1])
+            result = config.use_template(parts[1], self.explicit)
             if result.startswith("error:"): return result
             GLib.idle_add(lambda: (self.reload_config(), False)[1])
             return result + "; reloading"
