@@ -506,6 +506,7 @@ class App(Gtk.Application):
         from phase3 import Phase3Services
         self.desktop = DesktopServices(self)
         self.phase3 = Phase3Services(self, self.state)
+        self.widget_engine = None
         self.bars, self.bar, self.css_provider = {}, None, None
 
     def apply_css(self):
@@ -541,6 +542,8 @@ class App(Gtk.Application):
         self.providers.start()
         self.desktop.start()
         self.phase3.start()
+        from widget_engine import WidgetEngine
+        self.widget_engine = WidgetEngine(self, self.state)
         for bar in self.bars.values(): bar.present()
         sig_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1,
                 lambda *a: (GLib.idle_add(lambda: (self.reload_config(), False)[1]), True)[1])
@@ -568,6 +571,8 @@ class App(Gtk.Application):
         return f"reloaded {len(new_bars)} bar(s)"
 
     def do_shutdown(self):
+        if self.widget_engine:
+            self.widget_engine.stop()
         self.phase3.stop()
         self.desktop.stop()
         self.providers.stop()
@@ -600,7 +605,9 @@ class App(Gtk.Application):
         s.add("control", lambda a: (GLib.idle_add(lambda: (self.phase3.control_center(), False)[1]), "opening control center")[1])
         s.add("media", lambda a: (GLib.idle_add(lambda: (self.phase3.media_controls(), False)[1]), "opening media controls")[1])
         s.add("telemetry", lambda a: (GLib.idle_add(lambda: (self.phase3.telemetry(), False)[1]), "opening telemetry")[1])
-        s.add("widgets", lambda a: (GLib.idle_add(lambda: (self.phase3.widgets(), False)[1]), "toggling desktop widgets")[1])
+        s.add("widgets", lambda a: (GLib.idle_add(lambda: (self.widget_engine.toggle(), False)[1]), "toggling declarative widgets")[1])
+        s.add("widget-editor", lambda a: (GLib.idle_add(lambda: (self.widget_engine.editor_window(), False)[1]), "opening widget editor")[1])
+        s.add("widget-inspect", lambda a: (GLib.idle_add(lambda: (self.widget_engine.inspector_window(), False)[1]), "opening widget state inspector")[1])
         s.add("nightlight", self.command_nightlight)
         s.add("island", lambda a: (GLib.idle_add(lambda: (self.phase3.osd(a.strip() or "mfutils"), False)[1]), "displayed")[1])
         try: s.start()
