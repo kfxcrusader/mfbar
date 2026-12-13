@@ -42,6 +42,15 @@ class Server:
             except OSError: pass
         return True
 
+    def close(self):
+        if self.sock:
+            try: self.sock.close()
+            except OSError: pass
+            self.sock = None
+        try: os.unlink(SOCK)
+        except FileNotFoundError: pass
+        except OSError: pass
+
     def dispatch(self, line):
         if not line: return "empty command"
         name, _, args = line.partition(" ")
