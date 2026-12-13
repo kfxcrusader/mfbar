@@ -13,7 +13,7 @@ WIDGET_KEYS = {
 }
 ITEM_KEYS = {
     "type", "text", "key", "format", "label", "command", "min", "max",
-    "show_value", "font_size", "color", "weight", "spacing",
+    "show_value", "font_size", "color", "weight", "spacing", "items", "columns",
 }
 ITEM_TYPES = {"label", "clock", "state", "progress", "button", "separator", "spacer", "row", "column", "grid"}
 
@@ -48,6 +48,10 @@ def validate(data):
             if field in cfg and (not isinstance(cfg[field], int) or isinstance(cfg[field], bool)
                                  or not low <= cfg[field] <= high):
                 raise WidgetConfigError(f"widgets.{name}.{field} must be an integer from {low} to {high}")
+        for color_field in ("background", "foreground"):
+            color = cfg.get(color_field)
+            if color is not None and (not isinstance(color, str) or not __import__("re").fullmatch(r"#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?", color)):
+                raise WidgetConfigError(f"widgets.{name}.{color_field} must be a hex color")
         if not isinstance(cfg.get("enabled", True), bool):
             raise WidgetConfigError(f"widgets.{name}.enabled must be true or false")
         items = cfg.get("items", [])
@@ -68,10 +72,26 @@ def validate(data):
                 if not isinstance(children, list):
                     raise WidgetConfigError(f"{where}.items must be an array of tables")
                 for child_index, child in enumerate(children):
-                    if not isinstance(child, dict) or child.get("type", "label") not in ITEM_TYPES - {"row", "column", "grid"}:
-                        raise WidgetConfigError(f"{where}.items[{child_index}] has an unsupported nested widget type")
+                    child_where = f"{where}.items[{child_index}]"
+                    if not isinstance(child, dict):
+                        raise WidgetConfigError(f"{child_where} must be a table")
+                    if set(child) - ITEM_KEYS:
+                        raise WidgetConfigError(f"{child_where} contains unknown options")
+                    child_kind = child.get("type", "label")
+                    if child_kind not in ITEM_TYPES - {"row", "column", "grid"}:
+                        raise WidgetConfigError(f"{child_where} has an unsupported nested widget type")
+                    if child_kind == "state" and not isinstance(child.get("key"), str):
+                        raise WidgetConfigError(f"{child_where}: state items require a string key")
+                    if child_kind == "button" and not isinstance(child.get("command"), str):
+                        raise WidgetConfigError(f"{child_where}: button items require a command")
             if kind == "state" and not isinstance(item.get("key"), str):
                 raise WidgetConfigError(f"{where}: state items require a string key")
+            if "color" in item and (not isinstance(item["color"], str) or not __import__("re").fullmatch(r"#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?", item["color"])):
+                raise WidgetConfigError(f"{where}.color must be a hex color")
+            if "font_size" in item and (not isinstance(item["font_size"], int) or not 6 <= item["font_size"] <= 72):
+                raise WidgetConfigError(f"{where}.font_size must be between 6 and 72")
+            if item.get("weight", "normal") not in {"normal", "bold"}:
+                raise WidgetConfigError(f"{where}.weight must be normal or bold")
             if kind == "button" and not isinstance(item.get("command"), str):
                 raise WidgetConfigError(f"{where}: button items require a command")
             if kind == "progress":
