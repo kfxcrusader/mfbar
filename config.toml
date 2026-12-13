@@ -2,6 +2,8 @@
 
 [style]
 height = 36
+auto_hide = false          # reveal the bar when the pointer reaches its screen edge
+auto_hide_delay = 900      # milliseconds before hiding after the pointer leaves
 font = "JetBrains Mono 10"
 bg = "#11111bf2"
 bg2 = "#1e1e2ef2"          # optional vertical gradient
