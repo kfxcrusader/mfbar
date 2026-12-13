@@ -13,7 +13,7 @@ WIDGET_KEYS = {
 }
 ITEM_KEYS = {
     "type", "text", "key", "format", "label", "command", "min", "max",
-    "show_value", "font_size", "color", "weight", "spacing", "items", "columns",
+    "show_value", "font_size", "color", "weight", "spacing", "items", "columns", "strftime",
 }
 ITEM_TYPES = {"label", "clock", "state", "progress", "button", "separator", "spacer", "row", "column", "grid"}
 
@@ -42,7 +42,7 @@ def validate(data):
         anchor = cfg.get("anchor", "top-right")
         if anchor not in {"top-left", "top-right", "bottom-left", "bottom-right"}:
             raise WidgetConfigError(f"widgets.{name}.anchor must be top-left, top-right, bottom-left or bottom-right")
-        for field, low, high in (("width", 240, 1200), ("height", 80, 1600),
+        for field, low, high in (("width", 120, 1200), ("height", 80, 1600),
                                  ("margin", 0, 500), ("padding", 0, 80),
                                  ("gap", 0, 80), ("columns", 1, 6), ("monitor", 0, 15)):
             if field in cfg and (not isinstance(cfg[field], int) or isinstance(cfg[field], bool)
@@ -94,11 +94,18 @@ def validate(data):
                 raise WidgetConfigError(f"{where}.weight must be normal or bold")
             if kind == "button" and not isinstance(item.get("command"), str):
                 raise WidgetConfigError(f"{where}: button items require a command")
+            if "columns" in item and (not isinstance(item["columns"], int) or isinstance(item["columns"], bool) or not 1 <= item["columns"] <= 6):
+                raise WidgetConfigError(f"{where}.columns must be an integer from 1 to 6")
+            if "spacing" in item and (not isinstance(item["spacing"], int) or isinstance(item["spacing"], bool) or not 0 <= item["spacing"] <= 80):
+                raise WidgetConfigError(f"{where}.spacing must be an integer from 0 to 80")
             if kind == "progress":
                 if not isinstance(item.get("key"), str):
                     raise WidgetConfigError(f"{where}: progress items require a state key")
-                if item.get("min", 0) >= item.get("max", 100):
-                    raise WidgetConfigError(f"{where}: progress min must be lower than max")
+                minimum, maximum = item.get("min", 0), item.get("max", 100)
+                if not isinstance(minimum, (int, float)) or isinstance(minimum, bool) or not isinstance(maximum, (int, float)) or isinstance(maximum, bool) or minimum >= maximum:
+                    raise WidgetConfigError(f"{where}: progress min and max must be numbers and min must be lower than max")
+            if kind == "label" and not isinstance(item.get("strftime", False), bool):
+                raise WidgetConfigError(f"{where}.strftime must be true or false")
     return data
 
 
