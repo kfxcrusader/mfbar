@@ -183,7 +183,7 @@ class DesktopServices:
         try:
             with open(HISTORY, encoding="utf-8") as f:
                 self.clipboard_items = json.load(f)[:50]
-        except OSError: pass
+        except (OSError, ValueError, TypeError): pass
         self.clipboard_last = self.clipboard_items[0] if self.clipboard_items else ""
         self.clipboard_thread = None
         self.clipboard_stop = threading.Event()
@@ -255,7 +255,6 @@ class DesktopServices:
         win.add_css_class("mfutils-osd")
         LS.init_for_window(win); LS.set_layer(win, LS.Layer.OVERLAY)
         LS.set_anchor(win, LS.Edge.TOP, True)
-        LS.set_anchor(win, LS.Edge.LEFT, True); LS.set_anchor(win, LS.Edge.RIGHT, True)
         LS.set_margin(win, LS.Edge.TOP, 24)
         label = Gtk.Label(label=str(message)); label.set_margin_top(14)
         label.set_margin_bottom(14); label.set_margin_start(20); label.set_margin_end(20)
