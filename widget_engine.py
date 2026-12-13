@@ -43,12 +43,15 @@ class WidgetEngine:
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3)
 
-    def _layer_window(self, title, width, height, anchor="top-right", margin=20):
+    def _layer_window(self, title, width, height, anchor="top-right", margin=20, monitor_index=0):
         win = Gtk.Window(application=self.app, title=title)
         win.set_default_size(width, height)
         win.set_resizable(True)
         win.add_css_class("mfutils-widget-engine")
         LS.init_for_window(win)
+        monitors = Gdk.Display.get_default().get_monitors()
+        if 0 <= int(monitor_index) < monitors.get_n_items():
+            LS.set_monitor(win, monitors.get_item(int(monitor_index)))
         LS.set_layer(win, LS.Layer.TOP if anchor.startswith("top") else LS.Layer.BOTTOM)
         LS.set_keyboard_mode(win, LS.KeyboardMode.ON_DEMAND)
         top = anchor.startswith("top")
@@ -125,8 +128,14 @@ class WidgetEngine:
         anchor = cfg.get("anchor", "top-right")
         win = self._layer_window(
             cfg.get("title", name), cfg.get("width", 280), cfg.get("height", 180),
-            anchor, cfg.get("margin", 20))
+            anchor, cfg.get("margin", 20), cfg.get("monitor", 0))
+        win.add_css_class(f"mf4-widget-{name}")
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=cfg.get("gap", 8))
+        layout = cfg.get("layout", "vertical")
+        if layout == "horizontal":
+            outer.set_orientation(Gtk.Orientation.HORIZONTAL)
+        elif layout == "grid":
+            outer = Gtk.Grid(column_spacing=cfg.get("gap", 8), row_spacing=cfg.get("gap", 8))
         pad = cfg.get("padding", 14)
         outer.set_margin_top(pad); outer.set_margin_bottom(pad)
         outer.set_margin_start(pad); outer.set_margin_end(pad)
@@ -135,10 +144,14 @@ class WidgetEngine:
             label = Gtk.Label(label=title, xalign=0)
             label.add_css_class("mf4-title")
             outer.append(label)
-        for item in cfg.get("items", []):
+        for index, item in enumerate(cfg.get("items", [])):
             child = self._make_item(item)
             if child is not None:
-                outer.append(child)
+                if layout == "grid":
+                    columns = max(1, int(cfg.get("columns", 2)))
+                    outer.attach(child, index % columns, index // columns, 1, 1)
+                else:
+                    outer.append(child)
         win.set_child(outer)
         self.windows[name] = win
         win.connect("close-request", lambda _w, n=name: (self.windows.pop(n, None), False)[1])
@@ -148,6 +161,21 @@ class WidgetEngine:
         kind = item.get("type", "label")
         if kind == "separator":
             return Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        if kind in ("row", "column", "grid"):
+            if kind == "grid":
+                container = Gtk.Grid(column_spacing=item.get("spacing", 8), row_spacing=item.get("spacing", 8))
+                columns = max(1, int(item.get("columns", 2)))
+                for index, child_item in enumerate(item.get("items", [])):
+                    child = self._make_item(child_item)
+                    if child is not None:
+                        container.attach(child, index % columns, index // columns, 1, 1)
+                return container
+            container = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL if kind == "row" else Gtk.Orientation.VERTICAL, spacing=item.get("spacing", 8))
+            for child_item in item.get("items", []):
+                child = self._make_item(child_item)
+                if child is not None:
+                    container.append(child)
+            return container
         if kind == "spacer":
             return Gtk.Box(vexpand=True)
         if kind == "label":
