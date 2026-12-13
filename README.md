@@ -2,8 +2,8 @@
 
 (Formerly pybar. The `pybar` command still works as an alias, and `bash install.sh` migrates your old config.)
 
-A hackable Wayland rice kit written in Python. Today it is a status bar plus a settings menu and a control socket;
-widgets are next.
+A hackable Wayland desktop toolkit written in Python. It includes configurable status bars, a settings menu,
+a reactive state store, system providers, named profiles, multiple bars and a control socket.
 
 The bar It supports a bending bar edge, bending text,
 scrolling (marquee) text, dropdown trays, plugin modules, and a single TOML config.
@@ -68,7 +68,16 @@ to `[layout]` in `config.toml` are ignored until you reset.
 |---|---|
 | `mfutils ping` | prints `pong` if it is running |
 | `mfutils reload` | restarts the bar with the current config |
-| `mfutils modules` | lists the loaded modules and their text |
+| `mfutils modules` | lists modules across all bars and their current text |
+| `mfutils bars` | lists configured bars and their monitor/edge |
+| `mfutils state` | prints the reactive state snapshot |
+| `mfutils state system.cpu` | prints one state value |
+| `mfutils profile list` | lists saved profiles |
+| `mfutils profile save NAME` | saves the current config and settings as a profile |
+| `mfutils profile use NAME` | activates a profile and reloads |
+| `mfutils profile delete NAME` | deletes a saved profile |
+| `mfutils template list` | lists bundled TOML templates |
+| `mfutils template use NAME` | backs up the current config, applies a template and reloads |
 | `mfutils quit` | stops it |
 | `mfutils help` | lists every command |
 
@@ -238,6 +247,79 @@ Trays are normal GTK widgets, so they are styled with CSS. Useful selectors: `wi
 `window.tray`, `window.tray-up` (a tray above a bottom bar), `.tray-body`, `.tray-label`,
 `.tray-label.mono`, `.tray-body button`, `.tray-body scale`.
 
+## Reactive state and providers
+
+Every running instance owns one shared, thread-safe state store. Values are published under names such as
+`system.cpu`, `system.memory`, `system.battery`, `system.uptime`, `system.clock` and `system.network`.
+Module text is also published as `modules.MODULE_NAME`. The built-in providers update these values
+automatically; consumers can subscribe instead of polling the same system information themselves.
+
+Plugin modules receive `self.state` and can use `self.watch(key, callback, immediate=False)`,
+`self.publish(key, value)` and `self.unwatch_all()`. A callback receives `(key, value, version)`.
+Provider callbacks run on the GTK main loop. If a plugin publishes from its own worker thread, marshal GTK
+updates through `GLib.idle_add`.
+
+```python
+@module("cpu_label")
+class CpuLabel(Module):
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        self.watch("system.cpu", self.on_cpu)
+
+    def on_cpu(self, key, value, version):
+        self.set(f"CPU {value}%")
+```
+
+## Profiles and templates
+
+Profiles are named snapshots of `config.toml` and `settings.toml`, stored under
+`~/.config/mfutils/profiles/`. Activating a profile backs up the current files before replacing them.
+Bundled templates live in `~/.local/share/mfutils/examples/`; applying one backs up the current config and
+clears the settings overlay so the template is not masked by older settings.
+
+```sh
+mfutils profile save work
+mfutils profile list
+mfutils profile use work
+mfutils template list
+mfutils template use developer
+```
+
+## Multiple bars
+
+The original root-level config remains a single-bar configuration. To define multiple bars, add one or more
+named `[bars.NAME]` tables. Each bar inherits the root config and can override `monitor`, `style`,
+`layout`, `modules` or `trays`. Monitor numbers are zero-based. For example:
+
+```toml
+[bars.top]
+monitor = 0
+
+[bars.top.style]
+position = "top"
+height = 32
+
+[bars.top.layout]
+left = ["workspaces"]
+center = ["clock"]
+right = ["battery"]
+
+[bars.bottom]
+monitor = 0
+
+[bars.bottom.style]
+position = "bottom"
+height = 28
+
+[bars.bottom.layout]
+left = ["cpu", "ram"]
+center = []
+right = ["clock"]
+```
+
+See `examples/multi-bar.toml` for a complete configuration. Each bar has its own module instances and trays,
+while all bars share the same reactive state store.
+
 ## Writing a plugin module
 
 Drop a `.py` file into `~/.config/mfutils/modules/`. These names are available without importing:
@@ -246,15 +328,14 @@ Drop a `.py` file into `~/.config/mfutils/modules/`. These names are available w
 ```python
 @module("uptime")
 class Uptime(Module):
-    interval = 30                      # seconds between update() calls
+    interval = 30
     def update(self):
         s = float(open("/proc/uptime").read().split()[0])
         self.set(f"up {int(s // 3600)}h{int(s % 3600 // 60):02d}m")
 ```
 
-Use it with `type = "uptime"`. Optional hooks: `press(self, x, button)` (a click, where `x` is measured from the
-text's left edge; return `True` if handled) and `wheel(self, dy)` (scroll). Call `self.set(text)` from the main
-thread, or via `GLib.idle_add(self.set, text)` from a worker thread.
+Use it with `type = "uptime"`. Optional hooks: `press(self, x, button)` and `wheel(self, dy)`.
+Call `self.set(text)` from the main thread, or via `GLib.idle_add(self.set, text)` from a worker thread.
 
 ## Presets
 
@@ -276,7 +357,7 @@ pkill -USR1 -f mfutils.py
 - **Text clipped at the top or bottom:** raise `height` or lower the font size.
 - **A module disappears:** its text is empty, for example nothing is playing or an `exec` command failed.
 
-## Limits
+## Current limits
 
-Top or bottom position only, one bar (the compositor picks the screen), no system tray (StatusNotifier)
-and no notifications.
+Bars can be placed on the top or bottom edge of a selected monitor. mfutils still has no StatusNotifier
+system tray or notification daemon; those are planned for Phase 2.
