@@ -1,4 +1,4 @@
-# mfutils config. Reload with: pkill -USR1 -f mfutils.py
+# mfutils config. Reload in place with: mfutils reload
 
 [style]
 height = 36
