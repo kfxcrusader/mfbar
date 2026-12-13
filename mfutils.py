@@ -317,7 +317,10 @@ class Bar(Gtk.Window):
         self.monitor = monitors.get_item(monitor_index) if 0 <= monitor_index < monitors.get_n_items() else None
         if self.monitor is not None: LS.set_monitor(self, self.monitor)
         for e in (LS.Edge.BOTTOM if self.bottom else LS.Edge.TOP, LS.Edge.LEFT, LS.Edge.RIGHT): LS.set_anchor(self, e, True)
-        LS.set_exclusive_zone(self, self.h)
+        self.auto_hide = bool(st.get("auto_hide", False))
+        self.auto_hide_delay = max(150, int(st.get("auto_hide_delay", 900)))
+        self.hide_timer = 0
+        LS.set_exclusive_zone(self, 2 if self.auto_hide else self.h)
 
         self.sides, self.mods = {}, []
         self.timer_ids = []
@@ -343,11 +346,13 @@ class Bar(Gtk.Window):
 
         self.da = Gtk.DrawingArea(hexpand=True); self.da.set_content_height(self.h + 2 * self.amp)
         self.da.set_draw_func(self.draw); self.da.connect("resize", self.on_resize); self.set_child(self.da)
+        if self.auto_hide: self._hide_bar()
         if self.bend.speed or self.tbend.speed or any(m.cfg.get("max_width") or m.cfg.get("always_scroll") or m.cfg.get("fill") for m in self.mods):
             self.da.add_tick_callback(lambda w, clk: (w.queue_draw(), True)[1])
         g = Gtk.GestureClick(); g.set_button(0); g.connect("pressed", self.on_click); self.da.add_controller(g)
         mo = Gtk.EventControllerMotion(); mo.connect("motion", self.on_motion)
-        mo.connect("leave", lambda *a: self.set_hover(None)); self.da.add_controller(mo)
+        mo.connect("enter", self.on_enter)
+        mo.connect("leave", self.on_leave); self.da.add_controller(mo)
         sc = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
         sc.connect("scroll", self.on_scroll); self.da.add_controller(sc)
 
@@ -357,6 +362,10 @@ class Bar(Gtk.Window):
             try: GLib.source_remove(source_id)
             except Exception: pass
         self.timer_ids.clear()
+        if self.hide_timer:
+            try: GLib.source_remove(self.hide_timer)
+            except Exception: pass
+            self.hide_timer = 0
         for m in self.mods:
             m.unwatch_all()
             if isinstance(m, Combo):
@@ -370,6 +379,24 @@ class Bar(Gtk.Window):
     def set_hover(self, m):
         if m is not self.hover: self.hover = m; self.da.queue_draw()
     def on_motion(self, _c, x, y): self.set_hover(self.hit(x, y))
+    def on_enter(self, *_):
+        if not self.auto_hide: return
+        if self.hide_timer:
+            GLib.source_remove(self.hide_timer); self.hide_timer = 0
+        edge = LS.Edge.BOTTOM if self.bottom else LS.Edge.TOP
+        LS.set_margin(self, edge, 0)
+        LS.set_exclusive_zone(self, self.h)
+    def on_leave(self, *_):
+        self.set_hover(None)
+        if self.auto_hide and not self.hide_timer:
+            self.hide_timer = GLib.timeout_add(self.auto_hide_delay, self._hide_bar)
+    def _hide_bar(self):
+        self.hide_timer = 0
+        if self.auto_hide:
+            edge = LS.Edge.BOTTOM if self.bottom else LS.Edge.TOP
+            LS.set_exclusive_zone(self, 2)
+            LS.set_margin(self, edge, -(self.h - 2))
+        return False
     def on_click(self, g, n, x, y):
         m = self.hit(x, y)
         if not m: return
