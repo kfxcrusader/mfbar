@@ -19,7 +19,7 @@ from gi.repository import Gtk4LayerShell as LS
 CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mfutils")
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 HISTORY = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
-                       "mfutils", "clipboard.txt")
+                       "mfutils", "clipboard.json")
 
 NOTIFY_XML = """
 <node>
@@ -188,15 +188,46 @@ class DesktopServices:
         self.clipboard_thread = None
         self.clipboard_stop = threading.Event()
         self.notifications = NotificationDaemon(self)
+        self.css_provider = None
 
     def start(self):
+        self.apply_css()
         self.notifications.start()
         if shutil.which("wl-paste") and shutil.which("wl-copy"):
             self.clipboard_thread = threading.Thread(target=self._watch_clipboard, daemon=True)
             self.clipboard_thread.start()
 
+    def apply_css(self):
+        css = b"""
+        window.mfutils-panel, window.mfutils-notification, window.mfutils-osd {
+            background: alpha(#11111b, .97); color: #cdd6f4;
+            border: 1px solid #45475a; border-radius: 14px;
+        }
+        .mfutils-panel button {
+            color: #cdd6f4; background: #313244;
+            border: 1px solid #45475a; border-radius: 9px; padding: 8px 12px;
+        }
+        .mfutils-panel button:hover { background: #45475a; }
+        .mfutils-panel entry, .mfutils-panel searchentry {
+            color: #cdd6f4; background: #181825;
+            border: 1px solid #45475a; border-radius: 8px;
+        }
+        .notification-title { font-weight: bold; color: #89b4fa; }
+        .notification-body { color: #cdd6f4; }
+        .mfutils-osd { border-color: #89b4fa; }
+        .keybind-key { color: #89b4fa; font-weight: bold; min-width: 130px; }
+        """
+        self.css_provider = Gtk.CssProvider()
+        self.css_provider.load_from_data(css)
+        Gtk.StyleContext.add_provider_for_display(
+            self.app.get_display(), self.css_provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+
     def stop(self):
         self.clipboard_stop.set()
+        if self.css_provider:
+            Gtk.StyleContext.remove_provider_for_display(self.app.get_display(), self.css_provider)
+            self.css_provider = None
         self.notifications.stop()
         for win in list(self.windows.values()):
             win.destroy()
