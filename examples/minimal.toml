@@ -1,0 +1,31 @@
+# Minimal single-row setup
+[style]
+position = "top"
+height = 30
+font = "JetBrains Mono 9"
+bg = "#111111ee"
+fg = "#eeeeee"
+border_width = 0
+pills = false
+gap = 14
+margin = 16
+padding = 4
+
+[layout]
+left = ["workspaces"]
+center = ["clock"]
+right = ["battery"]
+
+[modules.workspaces]
+type = "workspaces"
+active = "●"
+idle = "○"
+urgent = "!"
+
+[modules.clock]
+type = "clock"
+fmt = "%H:%M"
+
+[modules.battery]
+type = "battery"
+format = "BAT {}"
