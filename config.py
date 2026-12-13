@@ -103,22 +103,24 @@ def save_profile(name, explicit=None):
     return f"saved profile '{name}'"
 
 
-def use_profile(name):
+def use_profile(name, explicit=None):
     if not _safe_name(name):
         return "error: invalid profile name"
     source = os.path.join(PROFILES, name)
     config_file = os.path.join(source, "config.toml")
     if not os.path.isfile(config_file):
         return f"error: profile '{name}' does not exist"
-    os.makedirs(CONF, exist_ok=True)
+    target_config = explicit or os.path.join(CONF, "config.toml")
+    target_dir = os.path.dirname(os.path.abspath(target_config))
+    os.makedirs(target_dir, exist_ok=True)
     backup = os.path.join(PROFILES, f".backup-{int(time.time())}")
     os.makedirs(backup, exist_ok=True)
     for filename in ("config.toml", "settings.toml"):
-        current = os.path.join(CONF, filename)
+        current = target_config if filename == "config.toml" else SETTINGS
         if os.path.isfile(current):
             shutil.copy2(current, os.path.join(backup, filename))
     for filename in ("config.toml", "settings.toml"):
-        src, dst = os.path.join(source, filename), os.path.join(CONF, filename)
+        src, dst = os.path.join(source, filename), (target_config if filename == "config.toml" else SETTINGS)
         if os.path.isfile(src):
             tmp = dst + ".profile-tmp"
             shutil.copy2(src, tmp)
@@ -146,22 +148,24 @@ def list_templates():
                   if n.endswith(".toml") and os.path.isfile(os.path.join(TEMPLATES, n)))
 
 
-def use_template(name):
+def use_template(name, explicit=None):
     if not _safe_name(name):
         return "error: invalid template name"
     source = os.path.join(TEMPLATES, name + ".toml")
     if not os.path.isfile(source):
         return f"error: template '{name}' does not exist"
-    os.makedirs(CONF, exist_ok=True)
-    backup = os.path.join(CONF, f"backup-{int(time.time())}")
+    target_config = explicit or os.path.join(CONF, "config.toml")
+    target_dir = os.path.dirname(os.path.abspath(target_config))
+    os.makedirs(target_dir, exist_ok=True)
+    backup = os.path.join(target_dir, f"backup-{int(time.time())}")
     os.makedirs(backup, exist_ok=True)
     for filename in ("config.toml", "settings.toml"):
-        current = os.path.join(CONF, filename)
+        current = target_config if filename == "config.toml" else SETTINGS
         if os.path.isfile(current):
             shutil.copy2(current, os.path.join(backup, filename))
-    tmp = os.path.join(CONF, "config.toml.tmp")
+    tmp = target_config + ".tmp"
     shutil.copy2(source, tmp)
-    os.replace(tmp, os.path.join(CONF, "config.toml"))
+    os.replace(tmp, target_config)
     try: os.unlink(SETTINGS)
     except FileNotFoundError: pass
     return f"applied template '{name}' (previous config backed up in {backup})"
