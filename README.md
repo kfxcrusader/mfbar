@@ -157,7 +157,9 @@ sudo dnf install playerctl wireplumber brightnessctl gammastep
 
 Desktop widgets are user-invoked with `mfutils widgets`; they are not forced onto the desktop at startup.
 The dynamic island is currently a compact transient message surface, not yet a persistent media/status island.
-Auto-hide bars and richer device/network controls remain planned improvements.
+Bars can opt into edge-triggered auto-hide with `[style]` options `auto_hide = true` and
+`auto_hide_delay = 900`; the settings menu exposes both controls. The hidden bar leaves a narrow edge
+trigger so it can be revealed again.
 
 ## Config reference
 
