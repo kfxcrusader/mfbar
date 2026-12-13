@@ -475,6 +475,8 @@ class App(Gtk.Application):
         self.cfg, self.explicit = cfg, explicit
         self.state = StateStore()
         self.providers = ProviderManager(self.state)
+        from desktop import DesktopServices
+        self.desktop = DesktopServices(self)
         self.bars, self.bar, self.css_provider = {}, None, None
 
     def apply_css(self):
@@ -508,6 +510,7 @@ class App(Gtk.Application):
         self.bars = self.make_windows(self.cfg)
         self.bar = next(iter(self.bars.values()))
         self.providers.start()
+        self.desktop.start()
         for bar in self.bars.values(): bar.present()
         sig_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1,
                 lambda *a: (GLib.idle_add(lambda: (self.reload_config(), False)[1]), True)[1])
@@ -535,6 +538,7 @@ class App(Gtk.Application):
         return f"reloaded {len(new_bars)} bar(s)"
 
     def do_shutdown(self):
+        self.desktop.stop()
         self.providers.stop()
         if hasattr(self, "ipc"): self.ipc.close()
         for bar in self.bars.values():
@@ -556,8 +560,19 @@ class App(Gtk.Application):
         s.add("state", self.command_state)
         s.add("profile", self.command_profile)
         s.add("template", self.command_template)
+        s.add("osd", self.command_osd)
+        s.add("power", lambda a: (GLib.idle_add(self.desktop.power), "opening power menu")[1])
+        s.add("launcher", lambda a: (GLib.idle_add(self.desktop.launcher), "opening launcher")[1])
+        s.add("clipboard", lambda a: (GLib.idle_add(self.desktop.clipboard), "opening clipboard")[1])
+        s.add("emoji", lambda a: (GLib.idle_add(self.desktop.emoji), "opening emoji picker")[1])
+        s.add("keybinds", lambda a: (GLib.idle_add(self.desktop.keybinds), "opening keybind cheatsheet")[1])
         try: s.start()
         except Exception as e: print("mfutils: control socket disabled:", e)
+
+    def command_osd(self, args):
+        message = args.strip() or "mfutils"
+        GLib.idle_add(self.desktop.osd, message)
+        return "displayed"
 
     def command_state(self, args):
         key = args.strip()
