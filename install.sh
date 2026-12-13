@@ -69,7 +69,7 @@ fi
 say "installing to $PREFIX"
 mkdir -p "$PREFIX/modules" "$PREFIX/examples" "$BIN" "$CONF"
 install -m 755 "$SRC/mfutils.py" "$SRC/run.sh" "$PREFIX/"
-install -m 644 "$SRC/desktop.py" "$SRC/phase3.py" "$PREFIX/"
+install -m 644 "$SRC/desktop.py" "$SRC/phase3.py" "$SRC/widget_config.py" "$SRC/widget_engine.py" "$PREFIX/"
 install -m 644 "$SRC/ipc.py" "$SRC/config.py" "$SRC/schema.py" "$SRC/settings.py" "$SRC/state.py" "$SRC/providers.py" "$PREFIX/"
 install -m 644 "$SRC"/modules/*.py "$PREFIX/modules/"
 install -m 644 "$SRC"/examples/*.toml "$PREFIX/examples/"
@@ -93,6 +93,10 @@ for f in config.toml style.css; do
   else cp "$SRC/$f" "$CONF/$f"; echo "created $CONF/$f"; fi
 done
 mkdir -p "$CONF/modules"
+if [ ! -e "$CONF/widgets.toml" ]; then
+  cp "$SRC/examples/widgets.toml" "$CONF/widgets.toml"
+  echo "created $CONF/widgets.toml"
+fi
 
 # ---- pywayland (workspaces module) in a venv that can still see the system PyGObject
 if [ "$PYWL" = 1 ]; then
