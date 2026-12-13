@@ -93,6 +93,7 @@ mfutils now includes a small desktop-services layer alongside the bar:
 | `mfutils osd MESSAGE` | Brief on-screen display |
 | `mfutils launcher` | Search and launch installed desktop applications |
 | `mfutils clipboard` | Search recent text clipboard history and copy an item back |
+| `mfutils clipboard clear` | Delete stored clipboard history |
 | `mfutils emoji` | Pick an emoji and copy it to the clipboard |
 | `mfutils keybinds` | Search the keybinding cheatsheet |
 
