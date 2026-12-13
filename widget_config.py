@@ -9,13 +9,13 @@ WIDGETS_FILE = os.path.join(CONF, "widgets.toml")
 
 WIDGET_KEYS = {
     "title", "enabled", "anchor", "width", "height", "margin", "background",
-    "foreground", "padding", "gap", "columns", "monitor",
+    "foreground", "padding", "gap", "columns", "monitor", "layout",
 }
 ITEM_KEYS = {
     "type", "text", "key", "format", "label", "command", "min", "max",
     "show_value", "font_size", "color", "weight", "spacing",
 }
-ITEM_TYPES = {"label", "clock", "state", "progress", "button", "separator", "spacer"}
+ITEM_TYPES = {"label", "clock", "state", "progress", "button", "separator", "spacer", "row", "column", "grid"}
 
 
 class WidgetConfigError(ValueError):
@@ -36,6 +36,9 @@ def validate(data):
         unknown = set(cfg) - WIDGET_KEYS - {"items"}
         if unknown:
             raise WidgetConfigError(f"widgets.{name}: unknown options: {', '.join(sorted(unknown))}")
+        layout = cfg.get("layout", "vertical")
+        if layout not in {"vertical", "horizontal", "grid"}:
+            raise WidgetConfigError(f"widgets.{name}.layout must be vertical, horizontal or grid")
         anchor = cfg.get("anchor", "top-right")
         if anchor not in {"top-left", "top-right", "bottom-left", "bottom-right"}:
             raise WidgetConfigError(f"widgets.{name}.anchor must be top-left, top-right, bottom-left or bottom-right")
@@ -60,6 +63,13 @@ def validate(data):
             kind = item.get("type", "label")
             if kind not in ITEM_TYPES:
                 raise WidgetConfigError(f"{where}.type must be one of: {', '.join(sorted(ITEM_TYPES))}")
+            if kind in {"row", "column", "grid"}:
+                children = item.get("items", [])
+                if not isinstance(children, list):
+                    raise WidgetConfigError(f"{where}.items must be an array of tables")
+                for child_index, child in enumerate(children):
+                    if not isinstance(child, dict) or child.get("type", "label") not in ITEM_TYPES - {"row", "column", "grid"}:
+                        raise WidgetConfigError(f"{where}.items[{child_index}] has an unsupported nested widget type")
             if kind == "state" and not isinstance(item.get("key"), str):
                 raise WidgetConfigError(f"{where}: state items require a string key")
             if kind == "button" and not isinstance(item.get("command"), str):
