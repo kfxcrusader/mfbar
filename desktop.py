@@ -360,6 +360,14 @@ class DesktopServices:
                     json.dump(self.clipboard_items, f, ensure_ascii=False, indent=2)
             except OSError: pass
 
+    def clear_clipboard(self):
+        self.clipboard_items.clear()
+        self.clipboard_last = _command(["wl-paste", "--no-newline"])
+        try: os.unlink(HISTORY)
+        except FileNotFoundError: pass
+        except OSError as e: return f"could not clear clipboard history: {e}"
+        return "clipboard history cleared"
+
     def clipboard(self):
         if not shutil.which("wl-paste") or not shutil.which("wl-copy"):
             return "clipboard manager needs wl-clipboard (wl-paste and wl-copy)"
