@@ -38,6 +38,27 @@ anchor = "center"
 items = [{ type = "webview" }]
 '''))
 
+    def test_accepts_grid_and_nested_row_layout(self):
+        import tomllib
+        data = widget_config.validate(tomllib.loads('''
+[widgets.demo]
+layout = "grid"
+columns = 2
+items = [{ type = "row", items = [
+  { type = "label", text = "A" },
+  { type = "state", key = "system.cpu" },
+] }]
+'''))
+        self.assertEqual(data["widgets"]["demo"]["layout"], "grid")
+
+    def test_rejects_invalid_progress_range(self):
+        import tomllib
+        with self.assertRaises(widget_config.WidgetConfigError):
+            widget_config.validate(tomllib.loads('''
+[widgets.demo]
+items = [{ type = "progress", key = "system.cpu", min = 10, max = 10 }]
+'''))
+
     def test_button_requires_command(self):
         import tomllib
         with self.assertRaises(widget_config.WidgetConfigError):
