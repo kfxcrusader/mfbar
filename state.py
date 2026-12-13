@@ -62,7 +62,10 @@ class StateStore:
             current = self._values.get(key)
             version = self._version
         if immediate and key != "*" and key in self._values:
-            callback(key, current, version)
+            try:
+                callback(key, current, version)
+            except Exception:
+                pass
         return (key, token)
 
     def unsubscribe(self, subscription):
