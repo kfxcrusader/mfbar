@@ -503,6 +503,7 @@ class App(Gtk.Application):
 
     def do_shutdown(self):
         self.providers.stop()
+        if hasattr(self, "ipc"): self.ipc.close()
         for bar in self.bars.values():
             bar.stop()
             for tray in bar.trays.values(): tray.destroy()
