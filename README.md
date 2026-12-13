@@ -153,7 +153,7 @@ so `cpu` works without a block. Options common to every module:
 
 | Key | Meaning |
 |---|---|
-| `type` | `clock`, `cpu`, `ram`, `battery`, `exec`, `workspaces`, `uptime` (example plugin), `combo`, or any plugin. |
+| `type` | `clock`, `cpu`, `ram`, `battery`, `network`, `exec`, `workspaces`, `uptime` (example plugin), `combo`, or any plugin. |
 | `format` | Wraps the text. `{}` is replaced by the value, for example `"cpu {}"`. |
 | `interval` | Seconds between refreshes. |
 | `color` | Text color for this module. |
@@ -172,6 +172,7 @@ so `cpu` works without a block. Options common to every module:
 | `cpu` | none | 2 |
 | `ram` | none | 3 |
 | `battery` | none (shows nothing without a battery) | 30 |
+| `network` | none; shows the active interface or offline | event-driven |
 | `exec` | `cmd`: shell command, whose first-line output becomes the text | 2 |
 | `workspaces` | `active`, `idle`, `urgent` (glyphs), `names = true` for names instead of dots | event-driven |
 | `uptime` | none | 30 |
