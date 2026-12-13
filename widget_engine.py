@@ -170,7 +170,7 @@ class WidgetEngine:
                     outer.append(child)
         win.set_child(outer)
         self.windows[name] = win
-        win.connect("close-request", lambda _w, n=name: (self.windows.pop(n, None), False)[1])
+        win.connect("close-request", lambda _w: (GLib.idle_add(self._clear_widgets), False)[1])
         win.present()
 
     @staticmethod
