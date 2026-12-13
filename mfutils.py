@@ -561,17 +561,17 @@ class App(Gtk.Application):
         s.add("profile", self.command_profile)
         s.add("template", self.command_template)
         s.add("osd", self.command_osd)
-        s.add("power", lambda a: (GLib.idle_add(self.desktop.power), "opening power menu")[1])
-        s.add("launcher", lambda a: (GLib.idle_add(self.desktop.launcher), "opening launcher")[1])
-        s.add("clipboard", lambda a: (GLib.idle_add(self.desktop.clipboard), "opening clipboard")[1])
-        s.add("emoji", lambda a: (GLib.idle_add(self.desktop.emoji), "opening emoji picker")[1])
-        s.add("keybinds", lambda a: (GLib.idle_add(self.desktop.keybinds), "opening keybind cheatsheet")[1])
+        s.add("power", lambda a: (GLib.idle_add(lambda: (self.desktop.power(), False)[1]), "opening power menu")[1])
+        s.add("launcher", lambda a: (GLib.idle_add(lambda: (self.desktop.launcher(), False)[1]), "opening launcher")[1])
+        s.add("clipboard", lambda a: (GLib.idle_add(lambda: (self.desktop.clipboard(), False)[1]), "opening clipboard")[1])
+        s.add("emoji", lambda a: (GLib.idle_add(lambda: (self.desktop.emoji(), False)[1]), "opening emoji picker")[1])
+        s.add("keybinds", lambda a: (GLib.idle_add(lambda: (self.desktop.keybinds(), False)[1]), "opening keybind cheatsheet")[1])
         try: s.start()
         except Exception as e: print("mfutils: control socket disabled:", e)
 
     def command_osd(self, args):
         message = args.strip() or "mfutils"
-        GLib.idle_add(self.desktop.osd, message)
+        GLib.idle_add(lambda: (self.desktop.osd(message), False)[1])
         return "displayed"
 
     def command_state(self, args):
