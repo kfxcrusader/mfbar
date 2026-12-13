@@ -575,6 +575,7 @@ class App(Gtk.Application):
         s.add("telemetry", lambda a: (GLib.idle_add(lambda: (self.phase3.telemetry(), False)[1]), "opening telemetry")[1])
         s.add("widgets", lambda a: (GLib.idle_add(lambda: (self.phase3.widgets(), False)[1]), "toggling desktop widgets")[1])
         s.add("nightlight", self.command_nightlight)
+        s.add("island", lambda a: (GLib.idle_add(lambda: (self.phase3.osd(a.strip() or "mfutils"), False)[1]), "displayed")[1])
         try: s.start()
         except Exception as e: print("mfutils: control socket disabled:", e)
 
