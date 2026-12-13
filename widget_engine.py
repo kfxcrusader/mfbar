@@ -140,16 +140,21 @@ class WidgetEngine:
         outer.set_margin_top(pad); outer.set_margin_bottom(pad)
         outer.set_margin_start(pad); outer.set_margin_end(pad)
         title = cfg.get("title", "")
+        columns = max(1, int(cfg.get("columns", 2)))
+        offset = 0
         if title:
             label = Gtk.Label(label=title, xalign=0)
             label.add_css_class("mf4-title")
-            outer.append(label)
+            if layout == "grid":
+                outer.attach(label, 0, 0, columns, 1)
+                offset = 1
+            else:
+                outer.append(label)
         for index, item in enumerate(cfg.get("items", [])):
             child = self._make_item(item)
             if child is not None:
                 if layout == "grid":
-                    columns = max(1, int(cfg.get("columns", 2)))
-                    outer.attach(child, index % columns, index // columns, 1, 1)
+                    outer.attach(child, index % columns, index // columns + offset, 1, 1)
                 else:
                     outer.append(child)
         win.set_child(outer)
