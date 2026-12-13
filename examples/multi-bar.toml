@@ -1,0 +1,60 @@
+# Two independent bars on the same monitor.
+# Each [bars.NAME] table inherits the root modules and trays, then overrides
+# only the layout/style values it needs.
+[style]
+position = "top"
+height = 30
+font = "JetBrains Mono 9"
+bg = "#11111bf2"
+fg = "#cdd6f4"
+pills = true
+pill_bg = "#313244"
+radius = 8
+gap = 6
+margin = 12
+padding = 8
+
+[layout]
+left = ["workspaces", "cpu"]
+center = ["clock"]
+right = ["battery"]
+
+[modules.workspaces]
+type = "workspaces"
+
+[modules.cpu]
+type = "cpu"
+format = "CPU {}"
+
+[modules.clock]
+type = "clock"
+fmt = "%a %d %b  %H:%M"
+
+[modules.battery]
+type = "battery"
+format = "BAT {}"
+
+[bars.top]
+monitor = 0
+
+[bars.top.style]
+position = "top"
+height = 30
+
+[bars.top.layout]
+left = ["workspaces"]
+center = ["clock"]
+right = ["battery"]
+
+[bars.bottom]
+monitor = 0
+
+[bars.bottom.style]
+position = "bottom"
+height = 28
+bg = "#181825f2"
+
+[bars.bottom.layout]
+left = ["cpu"]
+center = []
+right = ["clock", "battery"]
