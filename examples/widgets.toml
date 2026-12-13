@@ -11,7 +11,7 @@ background = "#11111bf2"
 foreground = "#cdd6f4"
 items = [
   { type = "clock", format = "%H:%M:%S", font_size = 25, weight = "bold" },
-  { type = "label", text = "%A, %d %B", color = "#a6adc8" },
+  { type = "label", text = "%A, %d %B", strftime = true, color = "#a6adc8" },
   { type = "separator" },
   { type = "state", key = "system.cpu", label = "CPU", format = "{}%" },
   { type = "state", key = "system.memory", label = "Memory", format = "{}%" },
