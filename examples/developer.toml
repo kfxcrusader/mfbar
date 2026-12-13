@@ -1,0 +1,59 @@
+# Developer-focused bar
+[style]
+position = "top"
+height = 34
+font = "JetBrains Mono 9"
+bg = "#101318f2"
+fg = "#dce3ee"
+border = "#75c9b7"
+border_width = 1
+pills = true
+pill_bg = "#202832"
+hover_bg = "#33424d"
+radius = 7
+gap = 5
+margin = 10
+padding = 9
+
+[layout]
+left = ["workspaces", "git", "cpu", "ram"]
+center = ["clock"]
+right = ["network", "uptime", "battery"]
+
+[modules.workspaces]
+type = "workspaces"
+active = "●"
+idle = "○"
+urgent = "!"
+
+[modules.git]
+type = "exec"
+cmd = "git -C \"$HOME\" branch --show-current 2>/dev/null | head -c 24"
+interval = 10
+format = "git {}"
+
+[modules.cpu]
+type = "cpu"
+format = "CPU {}"
+
+[modules.ram]
+type = "ram"
+format = "RAM {}"
+
+[modules.clock]
+type = "clock"
+fmt = "%a %H:%M:%S"
+
+[modules.network]
+type = "exec"
+cmd = "nmcli -t -f NAME connection show --active 2>/dev/null | head -n1"
+interval = 10
+format = "NET {}"
+max_width = 180
+
+[modules.uptime]
+type = "uptime"
+
+[modules.battery]
+type = "battery"
+format = "BAT {}"
