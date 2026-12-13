@@ -6,6 +6,11 @@ import widget_config
 
 
 class WidgetConfigTests(unittest.TestCase):
+    def test_shipped_widgets_file_is_valid(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        data = widget_config.load(str(root / "examples" / "widgets.toml"))
+        self.assertIn("system", data["widgets"])
+
     def test_example_is_valid(self):
         import tomllib
         data = widget_config.validate(tomllib.loads(widget_config.example_text()))
