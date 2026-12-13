@@ -89,6 +89,7 @@ def module(name):
 
 class Module:
     interval = 1.0
+    event_driven = False
     def __init__(self, cfg):
         self.cfg, self.text, self.layout, self.bar, self.parent = cfg, "", None, None, None
         self.state, self.name, self.subscriptions = None, None, []
@@ -134,30 +135,59 @@ class Module:
 
 @module("clock")
 class Clock(Module):
-    def update(self): self.set(time.strftime(self.cfg.get("fmt", "%a %d %b  %H:%M")))
+    event_driven = True
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        self.watch("system.clock", self.on_clock)
+    def on_clock(self, key, value, version):
+        self.set(time.strftime(self.cfg.get("fmt", "%a %d %b  %H:%M")))
+    def update(self): pass
 
 @module("cpu")
 class Cpu(Module):
     interval = 2
-    def update(self):
-        v = list(map(int, open("/proc/stat").readline().split()[1:])); idle, tot = v[3] + v[4], sum(v)
-        p = getattr(self, "p", None)
-        if p and tot > p[1]: self.set(f"{100 * (1 - (idle - p[0]) / (tot - p[1])):.0f}%")
-        self.p = (idle, tot)
+    event_driven = True
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        self.watch("system.cpu", self.on_cpu)
+    def on_cpu(self, key, value, version):
+        self.set(f"{value}%")
+    def update(self): pass
 
 @module("ram")
 class Ram(Module):
     interval = 3
-    def update(self):
-        m = {l.split(":")[0]: int(l.split()[1]) for l in open("/proc/meminfo")}
-        self.set(f"{100 * (1 - m['MemAvailable'] / m['MemTotal']):.0f}%")
+    event_driven = True
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        self.watch("system.memory", self.on_memory)
+    def on_memory(self, key, value, version):
+        self.set(f"{value}%")
+    def update(self): pass
 
 @module("battery")
 class Battery(Module):
     interval = 30
-    def update(self):
-        for f in glob.glob("/sys/class/power_supply/BAT*/capacity"):
-            return self.set(open(f).read().strip() + "%")
+    event_driven = True
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        self.watch("system.battery", self.on_battery)
+    def on_battery(self, key, value, version):
+        self.set(f"{value}%")
+    def update(self): pass
+
+@module("network")
+class Network(Module):
+    event_driven = True
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        self.watch("system.network", self.on_network)
+    def on_network(self, key, value, version):
+        if value.get("connected"):
+            self.set(value.get("interface", "online"))
+        else:
+            self.set("offline")
+    def update(self): pass
 
 @module("exec")
 class Exec(Module):
@@ -307,7 +337,9 @@ class Bar(Gtk.Window):
                             k.attach_state()
                             m.kids.append(k)
                         else: print(f"mfutils: unknown module '{kn}' in combo")
-                m.update(); self.timer_ids.append(GLib.timeout_add(int(mc.get("interval", m.interval) * 1000), lambda m=m: (m.update(), True)[1]))
+                m.update()
+                if not m.event_driven:
+                    self.timer_ids.append(GLib.timeout_add(int(mc.get("interval", m.interval) * 1000), lambda m=m: (m.update(), True)[1]))
 
         self.da = Gtk.DrawingArea(hexpand=True); self.da.set_content_height(self.h + 2 * self.amp)
         self.da.set_draw_func(self.draw); self.da.connect("resize", self.on_resize); self.set_child(self.da)
