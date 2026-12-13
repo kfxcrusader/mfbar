@@ -280,7 +280,7 @@ class WidgetEngine:
         heading = Gtk.Label(label="Declarative Widget Editor", xalign=0)
         heading.add_css_class("mf4-title")
         root.append(heading)
-        note = Gtk.Label(label="Edit widgets.toml below. Save validates the configuration and reloads open widgets.", xalign=0, wrap=True)
+        note = Gtk.Label(label="Edit widgets.toml below. Save validates the configuration and previews the configured widgets.", xalign=0, wrap=True)
         note.add_css_class("mf4-muted")
         root.append(note)
         buffer = Gtk.TextBuffer()
@@ -312,7 +312,7 @@ class WidgetEngine:
             try:
                 if write:
                     widget_config.save_text(source_text())
-                    result = self.reload()
+                    result = self.show()
                     status.set_text(result)
                 else:
                     import tomllib
