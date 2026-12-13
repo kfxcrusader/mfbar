@@ -1,6 +1,7 @@
 """Phase 2 desktop services: notifications, OSD, launcher and utility palettes."""
 import configparser
 import glob
+import json
 import os
 import re
 import shutil
@@ -181,7 +182,7 @@ class DesktopServices:
         self.clipboard_items = []
         try:
             with open(HISTORY, encoding="utf-8") as f:
-                self.clipboard_items = [x for x in f.read().split("\n\n") if x][:50]
+                self.clipboard_items = json.load(f)[:50]
         except OSError: pass
         self.clipboard_last = self.clipboard_items[0] if self.clipboard_items else ""
         self.clipboard_thread = None
@@ -326,7 +327,7 @@ class DesktopServices:
             os.makedirs(os.path.dirname(HISTORY), exist_ok=True)
             try:
                 with open(HISTORY, "w", encoding="utf-8") as f:
-                    f.write("\n\n".join(self.clipboard_items))
+                    json.dump(self.clipboard_items, f, ensure_ascii=False, indent=2)
             except OSError: pass
 
     def clipboard(self):
@@ -409,6 +410,7 @@ class DesktopServices:
         candidates = [
             os.path.join(CONF, "keybinds.toml"),
             os.path.expanduser("~/.config/swindle/config.toml"),
+            os.path.expanduser("~/.config/swindle/config.lua"),
             os.path.expanduser("~/.config/swindle/config.kdl"),
             os.path.expanduser("~/.config/niri/config.kdl"),
         ]
@@ -421,6 +423,15 @@ class DesktopServices:
                     result = []
                     for key, action in data.get("keybinds", {}).items():
                         result.append((str(key), str(action)))
+                    if result: return result
+                elif path.endswith(".lua"):
+                    result = []
+                    pattern = re.compile(r'mods\s*=\s*\{([^}]*)\}.*?key\s*=\s*"([^"]+)".*?action\s*=\s*"([^"]+)"', re.S)
+                    for match in pattern.finditer(raw):
+                        mods = "+".join(x.upper() if x.lower() == "logo" else x.title()
+                                        for x in re.findall(r'"([^"]+)"', match.group(1)))
+                        result.append(("+".join(x for x in (mods, match.group(2).upper()) if x),
+                                       match.group(3)))
                     if result: return result
                 else:
                     result = []
