@@ -144,6 +144,46 @@ def save_text(text, path=None):
     return data
 
 
+
+def _toml_key(value):
+    value = str(value)
+    return value if __import__("re").fullmatch(r"[A-Za-z0-9_-]+", value) else __import__("json").dumps(value)
+
+
+def _toml_value(value):
+    import json
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_toml_value(item) for item in value) + "]"
+    if isinstance(value, dict):
+        pairs = [f"{_toml_key(key)} = {_toml_value(item)}" for key, item in value.items()]
+        return "{ " + ", ".join(pairs) + " }"
+    raise WidgetConfigError(f"cannot write TOML value: {type(value).__name__}")
+
+
+def serialize(data):
+    """Serialize validated widget data as TOML, including nested inline item tables."""
+    validate(data)
+    lines = []
+    for name, cfg in data.get("widgets", {}).items():
+        lines.append(f"[widgets.{_toml_key(name)}]")
+        for key, value in cfg.items():
+            if key != "items":
+                lines.append(f"{_toml_key(key)} = {_toml_value(value)}")
+        if cfg.get("items"):
+            lines.append("items = [")
+            for item in cfg["items"]:
+                lines.append(f"  {_toml_value(item)},")
+            lines.append("]")
+        lines.append("")
+    return "\\n".join(lines).rstrip() + "\\n"
+
+
 def example_text():
     return '''# Declarative mfutils desktop widgets.
 # Save changes with: mfutils widget-editor
