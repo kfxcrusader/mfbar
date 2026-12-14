@@ -70,7 +70,7 @@ say "installing to $PREFIX"
 mkdir -p "$PREFIX/modules" "$PREFIX/examples" "$BIN" "$CONF"
 install -m 755 "$SRC/mfutils.py" "$SRC/run.sh" "$PREFIX/"
 install -m 644 "$SRC/desktop.py" "$SRC/phase3.py" "$SRC/widget_config.py" "$SRC/widget_engine.py" "$SRC/widget_visual_editor.py" "$SRC/phase5.py" "$SRC/phase6.py" "$PREFIX/"
-install -m 644 "$SRC/ipc.py" "$SRC/config.py" "$SRC/schema.py" "$SRC/settings.py" "$SRC/state.py" "$SRC/providers.py" "$PREFIX/"
+install -m 644 "$SRC/ipc.py" "$SRC/config.py" "$SRC/schema.py" "$SRC/settings.py" "$SRC/settings_center.py" "$SRC/configuration_service.py" "$SRC/state.py" "$SRC/providers.py" "$PREFIX/"
 install -m 644 "$SRC"/modules/*.py "$PREFIX/modules/"
 install -m 644 "$SRC"/examples/*.toml "$PREFIX/examples/"
 install -m 644 "$SRC/config.toml" "$SRC/style.css" "$PREFIX/"   # shipped defaults / fallback
@@ -100,6 +100,10 @@ fi
 if [ ! -e "$CONF/desktop.toml" ] && [ -e "$SRC/examples/desktop.toml" ]; then
   cp "$SRC/examples/desktop.toml" "$CONF/desktop.toml"
   echo "created $CONF/desktop.toml"
+fi
+if [ ! -e "$CONF/services.toml" ] && [ -e "$SRC/examples/services.toml" ]; then
+  cp "$SRC/examples/services.toml" "$CONF/services.toml"
+  echo "created $CONF/services.toml"
 fi
 
 # ---- pywayland (workspaces module) in a venv that can still see the system PyGObject
@@ -135,4 +139,4 @@ except ImportError:
 PYEOF
 
 case ":$PATH:" in *":$BIN:"*) ;; *) warn "$BIN is not in your PATH; use the full path $BIN/mfutils (also in autostart)" ;; esac
-say "done. Start: mfutils    Settings: mfutils settings    Reload: mfutils reload"
+say "done. Start: mfutils    Settings: mfutils settings (or mfutils configure)    Reload: mfutils reload"

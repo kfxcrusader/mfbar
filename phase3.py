@@ -11,6 +11,14 @@ from gi.repository import Gdk, GLib, Gtk
 from gi.repository import Gtk4LayerShell as LS
 
 
+def service_options(section):
+    try:
+        import configuration_service
+        return configuration_service.load_domain("services").get(section, {})
+    except Exception:
+        return {}
+
+
 def command(args, timeout=2):
     try:
         result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
@@ -317,7 +325,8 @@ class Phase3Services:
         if not shutil.which("gammastep"):
             self.state.set("system.night_light.available", False)
             return False
-        ok = launch(["gammastep", "-O", "4500"] if enabled else ["gammastep", "-x"])
+        temperature = int(service_options("night_light").get("color_temperature", 4500))
+        ok = launch(["gammastep", "-O", str(temperature)] if enabled else ["gammastep", "-x"])
         if ok:
             self.night_light = enabled
             self.state.set("system.night_light", enabled)
@@ -330,18 +339,19 @@ class Phase3Services:
         if old:
             old.destroy()
         win = Gtk.Window(application=self.app, title="mfutils Dynamic Island")
-        win.set_default_size(360, 54); win.set_resizable(False)
+        island = service_options("dynamic_island")
+        win.set_default_size(int(island.get("width", 360)), int(island.get("height", 54))); win.set_resizable(False)
         win.add_css_class("mfutils-control")
         LS.init_for_window(win); LS.set_layer(win, LS.Layer.OVERLAY)
         LS.set_anchor(win, LS.Edge.TOP, True)
-        LS.set_margin(win, LS.Edge.TOP, 10)
+        LS.set_margin(win, LS.Edge.TOP, int(island.get("top_margin", 10)))
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         box.set_margin_top(8); box.set_margin_bottom(8)
         box.set_margin_start(16); box.set_margin_end(16)
         label = Gtk.Label(label=str(message), xalign=0)
         box.append(label); win.set_child(box)
         self.windows["island"] = win; win.present()
-        GLib.timeout_add(2200, lambda: (self._close_island(win), GLib.SOURCE_REMOVE)[1])
+        GLib.timeout_add(int(island.get("duration_ms", 2200)), lambda: (self._close_island(win), GLib.SOURCE_REMOVE)[1])
         return "displayed"
 
     def _close_island(self, win):

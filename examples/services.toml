@@ -1,0 +1,57 @@
+# Additional customization for desktop services.
+# All dimensions are pixels; durations are milliseconds unless noted.
+
+[notifications]
+width = 340
+timeout_ms = 5000
+critical_timeout_ms = 7000
+right_margin = 18
+top_margin = 18
+stack_gap = 110
+
+[launcher]
+width = 560
+height = 520
+
+[clipboard]
+width = 520
+height = 460
+max_items = 50
+max_item_characters = 20000
+poll_interval_seconds = 1
+
+[emoji]
+width = 460
+height = 360
+columns = 8
+
+[keybinds]
+width = 560
+height = 500
+
+[osd]
+width = 300
+duration_ms = 1800
+minimum_duration_ms = 500
+maximum_duration_ms = 10000
+
+[power_menu]
+confirm_actions = true
+
+[night_light]
+color_temperature = 4500
+
+[dynamic_island]
+width = 360
+height = 54
+duration_ms = 2200
+top_margin = 10
+
+[screen_tools]
+screenshot_directory = "~/Pictures/Screenshots"
+recording_directory = "~/Videos/Recordings"
+
+[wallpaper]
+transition_type = "fade"
+transition_duration_seconds = 1
+check_interval_seconds = 5

@@ -36,11 +36,21 @@ class Phase5Services:
 
     @property
     def screenshot_dir(self):
-        return Path(os.environ.get("XDG_PICTURES_DIR", str(Path.home() / "Pictures"))) / "Screenshots"
+        try:
+            import configuration_service
+            configured = configuration_service.load_domain("services").get("screen_tools", {}).get("screenshot_directory")
+        except Exception:
+            configured = None
+        return Path(os.path.expanduser(configured)) if configured else Path(os.environ.get("XDG_PICTURES_DIR", str(Path.home() / "Pictures"))) / "Screenshots"
 
     @property
     def recording_dir(self):
-        return Path(os.environ.get("XDG_VIDEOS_DIR", str(Path.home() / "Videos"))) / "Recordings"
+        try:
+            import configuration_service
+            configured = configuration_service.load_domain("services").get("screen_tools", {}).get("recording_directory")
+        except Exception:
+            configured = None
+        return Path(os.path.expanduser(configured)) if configured else Path(os.environ.get("XDG_VIDEOS_DIR", str(Path.home() / "Videos"))) / "Recordings"
 
     def _filename(self, directory, suffix):
         directory.mkdir(parents=True, exist_ok=True)

@@ -13,6 +13,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile Python sources
-        run: python -m py_compile mfutils.py config.py ipc.py schema.py settings.py state.py providers.py desktop.py phase3.py widget_config.py widget_engine.py widget_visual_editor.py phase5.py phase6.py modules/*.py
+        run: python -m py_compile mfutils.py config.py configuration_service.py settings_center.py ipc.py schema.py settings.py state.py providers.py desktop.py phase3.py widget_config.py widget_engine.py widget_visual_editor.py phase5.py phase6.py modules/*.py
       - name: Test reactive state store
         run: python -m unittest discover -s tests -v

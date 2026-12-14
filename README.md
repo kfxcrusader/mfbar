@@ -26,7 +26,7 @@ bash install.sh --uninstall [--purge]   # --purge also deletes ~/.config/mfutils
 | Program | `~/.local/share/mfutils/` |
 | Launcher | `~/.local/bin/mfutils` |
 | Your config | `~/.config/mfutils/config.toml` (never overwritten by the installer) |
-| Your CSS | `~/.config/mfutils/style.css` |
+| Your CSS | `~/.config/mfutils/style.css` |\n| Service settings | `~/.config/mfutils/services.toml` |
 | Your plugins | `~/.config/mfutils/modules/*.py` |
 | Ready-made presets | `~/.local/share/mfutils/examples/` |
 
@@ -51,6 +51,31 @@ then the config in the install folder. The same order applies to `style.css`.
 - Dropdown trays are separate layer-shell windows with a slide animation.
 - One TOML config describes all bars, modules and trays; each named bar can override the shared defaults.
 
+## Unified Settings Center
+
+`mfutils settings` and `mfutils configure` open the unified GTK4 Settings Center.
+It provides one searchable navigation area for the bar, modules, widgets, desktop behavior,
+gestures, keybinding reference and custom CSS. The overview also links to runtime tools such as
+the Control Center, Screen Tools and visual Widget Editor.
+
+Configuration remains in the existing TOML files under `~/.config/mfutils` so scripts and
+manual edits remain compatible. Each section validates its data before saving and creates a
+timestamped backup of the previous file under `~/.local/state/mfutils/config-backups`.
+The Advanced TOML editor is available within each TOML section for options that are not yet
+represented by dedicated controls. CSS has its own editor. The installer creates
+`services.toml` on first install without overwriting an existing file. It controls notification
+size/timing, launcher and clipboard dimensions/history limits, emoji layout, OSD timing, power
+confirmation, night-light temperature, dynamic-island sizing/timing, screenshot/recording
+destinations, and wallpaper transition behavior.
+
+The Settings Center can be opened while the bar is not running; configuration files can still
+be edited. Runtime actions and live bar reloads require the mfutils desktop process to be active.
+The previous `mfutils widget-editor` and `mfutils screen-tools` commands remain available.
+
+New profiles now include all supported configuration files (bar config, overrides, widgets,
+desktop, gestures, keybinds and CSS). Older profiles remain compatible and do not erase settings
+that they never contained.
+
 ## Settings menu and control commands
 
 **`mfutils settings`** opens a window with toggles, sliders, color pickers and a Modules page (put each
@@ -73,7 +98,7 @@ to `[layout]` in `config.toml` are ignored until you reset.
 | `mfutils state` | prints the reactive state snapshot |
 | `mfutils state system.cpu` | prints one state value |
 | `mfutils profile list` | lists saved profiles |
-| `mfutils profile save NAME` | saves the current config and settings as a profile |
+| `mfutils profile save NAME` | saves all supported configuration files as a profile |
 | `mfutils profile use NAME` | activates a profile and reloads |
 | `mfutils profile delete NAME` | deletes a saved profile |
 | `mfutils template list` | lists bundled TOML templates |

@@ -71,10 +71,17 @@ def _run(args):
 def _config():
     path = os.path.join(CONF, "config.toml")
     try:
-        with open(path, "rb") as f:
-            return tomllib.load(f)
+        with open(path, "rb") as stream:
+            data = tomllib.load(stream)
     except (OSError, tomllib.TOMLDecodeError):
-        return {}
+        data = {}
+    services_path = os.path.join(CONF, "services.toml")
+    try:
+        with open(services_path, "rb") as stream:
+            data["services"] = tomllib.load(stream)
+    except (OSError, tomllib.TOMLDecodeError):
+        data["services"] = {}
+    return data
 
 
 class NotificationDaemon:
@@ -128,7 +135,8 @@ class NotificationDaemon:
     def display(self, nid, app, summary, body, icon, timeout):
         self.close(nid, 2, emit=False)
         win = Gtk.Window(application=self.manager.app, title=summary or app or "Notification")
-        win.set_default_size(340, -1)
+        opts = _config().get("services", {}).get("notifications", {})
+        win.set_default_size(int(opts.get("width", 340)), -1)
         win.set_resizable(False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
         box.set_margin_top(12); box.set_margin_bottom(12)
@@ -142,11 +150,11 @@ class NotificationDaemon:
         win.add_css_class("mfutils-notification")
         LS.init_for_window(win); LS.set_layer(win, LS.Layer.OVERLAY)
         LS.set_anchor(win, LS.Edge.TOP, True); LS.set_anchor(win, LS.Edge.RIGHT, True)
-        LS.set_margin(win, LS.Edge.TOP, 18 + len(self.windows) * 110)
-        LS.set_margin(win, LS.Edge.RIGHT, 18)
+        LS.set_margin(win, LS.Edge.TOP, int(opts.get("top_margin", 18)) + len(self.windows) * int(opts.get("stack_gap", 110)))
+        LS.set_margin(win, LS.Edge.RIGHT, int(opts.get("right_margin", 18)))
         self.windows[nid] = win
         win.present()
-        duration = 7000 if timeout < 0 else (timeout if timeout > 0 else 5000)
+        duration = int(opts.get("critical_timeout_ms", 7000)) if timeout < 0 else (timeout if timeout > 0 else int(opts.get("timeout_ms", 5000)))
         self.timers[nid] = GLib.timeout_add(duration, lambda: (self.close(nid, 1), GLib.SOURCE_REMOVE)[1])
 
     def close(self, nid, reason, emit=True):
@@ -251,17 +259,20 @@ class DesktopServices:
         old = self.windows.pop(key, None)
         if old: old.destroy()
         win = Gtk.Window(application=self.app, title="mfutils OSD")
-        win.set_default_size(300, 64); win.set_resizable(False)
+        opts = _config().get("services", {}).get("osd", {})
+        win.set_default_size(int(opts.get("width", 300)), 64); win.set_resizable(False)
         win.add_css_class("mfutils-osd")
         LS.init_for_window(win); LS.set_layer(win, LS.Layer.OVERLAY)
         LS.set_anchor(win, LS.Edge.TOP, True)
-        LS.set_margin(win, LS.Edge.TOP, 24)
+        LS.set_margin(win, LS.Edge.TOP, int(_config().get("services", {}).get("osd", {}).get("top_margin", 24)))
         label = Gtk.Label(label=str(message)); label.set_margin_top(14)
         label.set_margin_bottom(14); label.set_margin_start(20); label.set_margin_end(20)
         label.add_css_class("osd-" + (level if level in ("info", "success", "warning") else "info"))
         win.set_child(label); self.windows[key] = win; win.present()
-        GLib.timeout_add(max(500, min(int(duration), 10000)),
-                         lambda: (self._destroy("osd", win), GLib.SOURCE_REMOVE)[1])
+        duration = opts.get("duration_ms", duration)
+        bounded = max(int(opts.get("minimum_duration_ms", 500)),
+                      min(int(duration), int(opts.get("maximum_duration_ms", 10000))))
+        GLib.timeout_add(bounded, lambda: (self._destroy("osd", win), GLib.SOURCE_REMOVE)[1])
         return "displayed"
 
     def _destroy(self, key, win):
@@ -295,6 +306,9 @@ class DesktopServices:
         return "opened"
 
     def _confirm_power(self, command):
+        if not _config().get("services", {}).get("power_menu", {}).get("confirm_actions", True):
+            _run(command)
+            return
         dialog = Gtk.AlertDialog(message="Run this power action?", detail="This will affect your current session or computer.")
         dialog.set_buttons(["Cancel", "Continue"]); dialog.set_cancel_button(0); dialog.set_default_button(0)
         dialog.choose(self.windows.get("power"), None,
@@ -307,7 +321,8 @@ class DesktopServices:
         except Exception: pass
 
     def launcher(self):
-        win = self._window("launcher", "Application launcher", 560, 520)
+        opts = _config().get("services", {}).get("launcher", {})
+        win = self._window("launcher", "Application launcher", int(opts.get("width", 560)), int(opts.get("height", 520)))
         if not win: return "opened"
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         root.set_margin_top(12); root.set_margin_bottom(12)
@@ -347,13 +362,15 @@ class DesktopServices:
         return f"opened ({len(apps)} applications)"
 
     def _watch_clipboard(self):
-        while not self.clipboard_stop.wait(1.0):
+        while not self.clipboard_stop.wait(max(1, int(_config().get("services", {}).get("clipboard", {}).get("poll_interval_seconds", 1)))):
             value = _command(["wl-paste", "--no-newline"])
             if not value or value == self.clipboard_last: continue
             self.clipboard_last = value
-            if len(value) > 20000: value = value[:20000]
+            max_chars = int(_config().get("services", {}).get("clipboard", {}).get("max_item_characters", 20000))
+            if len(value) > max_chars: value = value[:max_chars]
             self.clipboard_items.insert(0, value)
-            self.clipboard_items = self.clipboard_items[:50]
+            limit = int(_config().get("services", {}).get("clipboard", {}).get("max_items", 50))
+            self.clipboard_items = self.clipboard_items[:limit]
             os.makedirs(os.path.dirname(HISTORY), exist_ok=True)
             try:
                 with open(HISTORY, "w", encoding="utf-8") as f:
@@ -371,7 +388,8 @@ class DesktopServices:
     def clipboard(self):
         if not shutil.which("wl-paste") or not shutil.which("wl-copy"):
             return "clipboard manager needs wl-clipboard (wl-paste and wl-copy)"
-        win = self._window("clipboard", "Clipboard history", 520, 460)
+        opts = _config().get("services", {}).get("clipboard", {})
+        win = self._window("clipboard", "Clipboard history", int(opts.get("width", 520)), int(opts.get("height", 460)))
         if not win: return "opened"
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         root.set_margin_top(12); root.set_margin_bottom(12)
@@ -407,10 +425,11 @@ class DesktopServices:
             row = nxt
 
     def emoji(self):
-        win = self._window("emoji", "Emoji picker", 460, 360)
+        opts = _config().get("services", {}).get("emoji", {})
+        win = self._window("emoji", "Emoji picker", int(opts.get("width", 460)), int(opts.get("height", 360)))
         if not win: return "opened"
         emojis = "😀 😃 😄 😁 😆 😅 😂 🙂 🙃 😉 😊 😍 🥰 😎 🤔 🤨 😴 😭 😡 👍 👎 👋 🙌 👏 🙏 💀 ❤️ 🧡 💛 💚 💙 💜 ✨ 🔥 ⭐ 🌙 ☀️ ⚡ 🎉 🚀 💻 🐧 🦊 🐈 🍕 ☕".split()
-        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=8,
+        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=int(opts.get("columns", 8)),
                            row_spacing=6, column_spacing=6)
         for value in emojis:
             button = Gtk.Button(label=value)
@@ -420,7 +439,8 @@ class DesktopServices:
         return "opened"
 
     def keybinds(self):
-        win = self._window("keybinds", "Keybind cheatsheet", 560, 500)
+        opts = _config().get("services", {}).get("keybinds", {})
+        win = self._window("keybinds", "Keybind cheatsheet", int(opts.get("width", 560)), int(opts.get("height", 500)))
         if not win: return "opened"
         rows = self._read_keybinds()
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
