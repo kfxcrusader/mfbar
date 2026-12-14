@@ -215,6 +215,10 @@ The tools detect optional utilities at runtime; they do not require every featur
 | `mfutils brightness [list|set PERCENT [DEVICE]]` | Inspect and set supported backlight devices |
 | `mfutils icc [devices|profiles|assign DEVICE PROFILE]` | Inspect and assign installed ICC profiles |
 | `mfutils gesture [list|set|remove ...]` | Configure touchpad gesture command bindings |
+| `mfutils windows` | Open the window-aware switcher |
+| `mfutils dock` | Open the compact running-window dock |
+| `mfutils stack NAME` | Open a configured folder stack |
+| `mfutils wallpaper [status|set IMAGE]` | Inspect or manually set the wallpaper |
 
 Screenshots are saved under `~/Pictures/Screenshots`; recordings are saved under
 `~/Videos/Recordings`. The file names include a timestamp. Install the optional Fedora packages with:
@@ -255,6 +259,56 @@ Support depends on a compatible touchpad, libinput, permissions and the gesture 
 are user-provided and execute when the matching gesture fires.
 
 Locking delegates to `loginctl lock-session` and requires a working session-lock integration.
+
+## Phase 6 advanced desktop integration
+
+Phase 6 adds a compact window-aware dock/switcher, configurable folder stacks, per-workspace
+wallpapers and time-based wallpaper rules. These features use compositor and wallpaper tools when
+available; they do not require changing the existing bar configuration.
+
+| Command | Purpose |
+|---|---|
+| `mfutils windows` | Show open windows and focus the selected one |
+| `mfutils dock` | Open the compact running-window dock |
+| `mfutils stack NAME` | Open a configured folder stack |
+| `mfutils wallpaper status` | Show active wallpaper and detected workspace |
+| `mfutils wallpaper set IMAGE` | Set a wallpaper immediately |
+
+Configuration lives in `~/.config/mfutils/desktop.toml`. The installer creates it from
+`examples/desktop.toml` only when it does not already exist, so existing customizations are preserved.
+
+```toml
+[wallpaper]
+default = "~/Pictures/Wallpapers/default.jpg"
+
+[wallpaper.workspaces]
+"1" = "~/Pictures/Wallpapers/work.jpg"
+"2" = "~/Pictures/Wallpapers/browsing.jpg"
+
+[[wallpaper.time_rules]]
+start = "07:00"
+end = "18:00"
+image = "~/Pictures/Wallpapers/day.jpg"
+
+[stacks.downloads]
+path = "~/Downloads"
+```
+
+Workspace rules use compositor workspace IDs. Time rules are checked in order and the first
+matching rule wins; overnight ranges are supported. The wallpaper watcher checks for changes every
+five seconds. Wallpaper application uses `swww` when installed, otherwise `swaybg`.
+
+Install optional tools:
+
+```sh
+sudo dnf install swww
+```
+
+Window enumeration/focus supports the Niri command interface (`niri msg`) and the XWayland
+`wmctrl` fallback. The window-aware dock is currently a popup rather than a permanently pinned
+panel; a persistent dock needs reliable compositor activation and output/workspace events. Folder
+stacks are GTK file popups; opening a folder launches the system file manager, while opening a file
+uses its default application. These features gracefully report when their optional backend is missing.
 
 ## Config reference
 

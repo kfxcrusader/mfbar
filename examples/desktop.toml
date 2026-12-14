@@ -1,0 +1,34 @@
+# Phase 6 desktop integration.
+# Copy/edit this file at ~/.config/mfutils/desktop.toml.
+# All paths may use ~. Remove example paths you do not use.
+
+[wallpaper]
+# A fallback wallpaper used when no workspace/time rule matches.
+default = "~/Pictures/Wallpapers/default.jpg"
+
+# Workspace keys are the workspace IDs reported by the compositor.
+# For Niri-compatible compositors these are numeric workspace IDs.
+[wallpaper.workspaces]
+"1" = "~/Pictures/Wallpapers/work.jpg"
+"2" = "~/Pictures/Wallpapers/browsing.jpg"
+"3" = "~/Pictures/Wallpapers/gaming.jpg"
+
+# Time rules are evaluated from top to bottom; first matching rule wins.
+# Overnight ranges such as 19:00 -> 06:00 are supported.
+[[wallpaper.time_rules]]
+start = "07:00"
+end = "18:00"
+image = "~/Pictures/Wallpapers/day.jpg"
+
+[[wallpaper.time_rules]]
+start = "18:00"
+end = "07:00"
+image = "~/Pictures/Wallpapers/night.jpg"
+
+# Folder stacks appear as small file-browser popups.
+# Open one with: mfutils stack downloads
+[stacks.downloads]
+path = "~/Downloads"
+
+[stacks.projects]
+path = "~/Projects"

@@ -505,9 +505,11 @@ class App(Gtk.Application):
         from desktop import DesktopServices
         from phase3 import Phase3Services
         from phase5 import Phase5Services
+        from phase6 import Phase6Services
         self.desktop = DesktopServices(self)
         self.phase3 = Phase3Services(self, self.state)
         self.phase5 = Phase5Services(self)
+        self.phase6 = Phase6Services(self)
         self.widget_engine = None
         self.bars, self.bar, self.css_provider = {}, None, None
 
@@ -544,6 +546,7 @@ class App(Gtk.Application):
         self.providers.start()
         self.desktop.start()
         self.phase3.start()
+        self.phase6.start()
         from widget_engine import WidgetEngine
         self.widget_engine = WidgetEngine(self, self.state)
         for bar in self.bars.values(): bar.present()
@@ -575,6 +578,7 @@ class App(Gtk.Application):
     def do_shutdown(self):
         if self.widget_engine:
             self.widget_engine.stop()
+        self.phase6.stop()
         self.phase5.stop()
         self.phase3.stop()
         self.desktop.stop()
@@ -620,10 +624,22 @@ class App(Gtk.Application):
         s.add("brightness", lambda a: self.phase5.brightness(a))
         s.add("icc", lambda a: self.phase5.icc(a))
         s.add("gesture", lambda a: self.phase5.gestures(a))
+        s.add("windows", lambda a: (GLib.idle_add(lambda: (self.phase6.window_switcher(), False)[1]), "opening window switcher")[1])
+        s.add("dock", lambda a: (GLib.idle_add(lambda: (self.phase6.dock(), False)[1]), "opening dock")[1])
+        s.add("stack", lambda a: (GLib.idle_add(lambda: (self.phase6.stack(a.strip()), False)[1]), "opening folder stack")[1])
+        s.add("wallpaper", self.command_wallpaper)
         s.add("nightlight", self.command_nightlight)
         s.add("island", lambda a: (GLib.idle_add(lambda: (self.phase3.osd(a.strip() or "mfutils"), False)[1]), "displayed")[1])
         try: s.start()
         except Exception as e: print("mfutils: control socket disabled:", e)
+
+    def command_wallpaper(self, args):
+        parts = args.strip().split(maxsplit=1)
+        if not parts or parts[0] == "status":
+            return self.phase6.wallpaper_status()
+        if parts[0] == "set" and len(parts) == 2:
+            return self.phase6.set_wallpaper(parts[1])
+        return "usage: mfutils wallpaper [status|set IMAGE]"
 
     def command_nightlight(self, args):
         value = args.strip().lower()
