@@ -362,7 +362,7 @@ class DesktopServices:
         return f"opened ({len(apps)} applications)"
 
     def _watch_clipboard(self):
-        while not self.clipboard_stop.wait(1.0):
+        while not self.clipboard_stop.wait(max(1, int(_config().get("services", {}).get("clipboard", {}).get("poll_interval_seconds", 1)))):
             value = _command(["wl-paste", "--no-newline"])
             if not value or value == self.clipboard_last: continue
             self.clipboard_last = value
