@@ -50,7 +50,9 @@ class SettingsCenter(Gtk.Application):
         self.page_box = None
         self.status = None
         self.search = None
-        self.nav_rows = {}\n        self.field_rows = {}\n        self.invalid_fields = set()
+        self.nav_rows = {}
+        self.field_rows = {}
+        self.invalid_fields = set()
 
     def do_activate(self):
         if self.window:
