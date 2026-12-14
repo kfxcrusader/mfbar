@@ -211,6 +211,10 @@ The tools detect optional utilities at runtime; they do not require every featur
 | `mfutils record stop` | Stop and save the current recording |
 | `mfutils displays` | List connected displays with `wlr-randr` |
 | `mfutils lock` | Request that the current login session lock |
+| `mfutils display OUTPUT OPTIONS` | Change display mode, position, scale or disable an output |
+| `mfutils brightness [list|set PERCENT [DEVICE]]` | Inspect and set supported backlight devices |
+| `mfutils icc [devices|profiles|assign DEVICE PROFILE]` | Inspect and assign installed ICC profiles |
+| `mfutils gesture [list|set|remove ...]` | Configure touchpad gesture command bindings |
 
 Screenshots are saved under `~/Pictures/Screenshots`; recordings are saved under
 `~/Videos/Recordings`. The file names include a timestamp. Install the optional Fedora packages with:
@@ -219,10 +223,38 @@ Screenshots are saved under `~/Pictures/Screenshots`; recordings are saved under
 sudo dnf install grim slurp wf-recorder wlr-randr
 ```
 
-The display page currently provides read-only display information. Resolution/refresh-rate arrangement,
-RGB/backlight controls, ICC profile management, and configurable gestures are later Phase 5 milestones;
-support will depend on the compositor, hardware and available protocols. Locking delegates to
-`loginctl lock-session` and therefore requires a working session-lock integration.
+The screen tools window includes display, backlight, ICC and gesture controls. Matching CLI examples:
+
+```sh
+mfutils displays
+mfutils display eDP-1 --mode 1920x1080@60Hz --pos 0,0 --scale 1
+mfutils display HDMI-A-1 --off
+mfutils brightness list
+mfutils brightness set 65
+mfutils icc devices
+mfutils icc profiles
+mfutils icc assign DEVICE_ID PROFILE_ID
+mfutils gesture set swipe-up-3 "mfutils control"
+mfutils gesture list
+mfutils gesture remove swipe-up-3
+```
+
+Display configuration uses `wlr-randr` and requires Swindle to expose the wlr-output-management
+protocol. Check `mfutils displays` first and use exact output names and supported modes. A monitor
+may briefly go blank when changing modes; keep a known-good recovery path available.
+Backlight control uses `brightnessctl` and only works for devices exposing a controllable backlight;
+it cannot control ordinary external-monitor brightness over every connection.
+
+ICC inspection and profile assignment use `colormgr` from colord. Only installed profiles can be
+assigned, and the display/colord service must expose the device. This does not create or calibrate
+ICC profiles. RGB keyboard/peripheral lighting is not included because there is no universal Linux interface.
+
+Gesture bindings are saved in `~/.config/mfutils/gestures.toml`. If `libinput-gestures-setup` is
+installed, mfutils generates `~/.config/libinput-gestures.conf` and asks the daemon to restart.
+Support depends on a compatible touchpad, libinput, permissions and the gesture daemon. Commands
+are user-provided and execute when the matching gesture fires.
+
+Locking delegates to `loginctl lock-session` and requires a working session-lock integration.
 
 ## Config reference
 
