@@ -69,7 +69,7 @@ fi
 say "installing to $PREFIX"
 mkdir -p "$PREFIX/modules" "$PREFIX/examples" "$BIN" "$CONF"
 install -m 755 "$SRC/mfutils.py" "$SRC/run.sh" "$PREFIX/"
-install -m 644 "$SRC/desktop.py" "$SRC/phase3.py" "$SRC/widget_config.py" "$SRC/widget_engine.py" "$PREFIX/"
+install -m 644 "$SRC/desktop.py" "$SRC/phase3.py" "$SRC/widget_config.py" "$SRC/widget_engine.py" "$SRC/widget_visual_editor.py" "$PREFIX/"
 install -m 644 "$SRC/ipc.py" "$SRC/config.py" "$SRC/schema.py" "$SRC/settings.py" "$SRC/state.py" "$SRC/providers.py" "$PREFIX/"
 install -m 644 "$SRC"/modules/*.py "$PREFIX/modules/"
 install -m 644 "$SRC"/examples/*.toml "$PREFIX/examples/"
