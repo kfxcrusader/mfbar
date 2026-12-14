@@ -108,6 +108,10 @@ class WidgetVisualEditor:
         for kind in PALETTE:
             button = Gtk.Button(label=kind.title())
             button.connect("clicked", lambda _b, value=kind: self._add_item(value))
+            drag = Gtk.DragSource.new()
+            drag.set_actions(Gdk.DragAction.COPY)
+            drag.connect("prepare", lambda _s, _x, _y, value=kind: Gdk.ContentProvider.new_for_value("new:" + value))
+            button.add_controller(drag)
             palette_panel.append(button)
         body.append(palette_panel)
 
@@ -119,6 +123,9 @@ class WidgetVisualEditor:
         center_panel.append(canvas_heading)
         self.canvas = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, vexpand=True)
         self.canvas.add_css_class("ve-canvas")
+        canvas_drop = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
+        canvas_drop.connect("drop", self._drop_on_canvas)
+        self.canvas.add_controller(canvas_drop)
         center_panel.append(self.canvas)
         center.append(center_panel)
 
@@ -220,6 +227,25 @@ class WidgetVisualEditor:
         self.selected_index = target
         self.refresh_all()
 
+    def _drop_on_canvas(self, _target, value, _x, _y):
+        if isinstance(value, str) and value.startswith("new:"):
+            kind = value[4:]
+            if kind in DEFAULTS:
+                self._add_item(kind)
+                return True
+        try:
+            source = int(value)
+        except (TypeError, ValueError):
+            return False
+        items = self._items()
+        if not 0 <= source < len(items):
+            return False
+        item = items.pop(source)
+        items.append(item)
+        self.selected_index = len(items) - 1
+        self.refresh_all()
+        return True
+
     def _drop_item(self, source, target):
         try:
             source = int(source)
@@ -298,7 +324,7 @@ class WidgetVisualEditor:
             label = Gtk.Label(label=self._preview_label(item), xalign=0, wrap=True)
             row.set_child(label)
             row.connect("clicked", lambda _b, i=index: self._select_item(i))
-            source = Gtk.DragSource()
+            source = Gtk.DragSource.new()
             source.set_actions(Gdk.DragAction.MOVE)
             source.connect("prepare", lambda _s, _x, _y, i=index: Gdk.ContentProvider.new_for_value(str(i)))
             row.add_controller(source)
@@ -375,12 +401,16 @@ class WidgetVisualEditor:
         self._choice("Layout", cfg.get("layout", "vertical"),
                      ["vertical", "horizontal", "grid"], lambda v: self._set_widget("layout", v))
         for key, default in (("width", 280), ("height", 180), ("margin", 20),
-                             ("padding", 14), ("gap", 8), ("columns", 2)):
+                             ("padding", 14), ("gap", 8), ("columns", 2), ("monitor", 0)):
             self._field(key.title(), cfg.get(key, default), lambda v, k=key: self._set_widget_number(k, v))
         self._field("Background color", cfg.get("background", "#11111bf2"),
                     lambda v: self._set_widget("background", v))
         self._field("Text color", cfg.get("foreground", "#cdd6f4"),
                     lambda v: self._set_widget("foreground", v))
+        enabled = Gtk.CheckButton(label="Widget enabled")
+        enabled.set_active(bool(cfg.get("enabled", True)))
+        enabled.connect("toggled", lambda c: self._set_widget("enabled", c.get_active()))
+        self.properties.append(enabled)
 
         if self.selected_index is None:
             note = Gtk.Label(label="Select an element on the canvas to edit its properties.", wrap=True, xalign=0)
