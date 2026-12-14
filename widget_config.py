@@ -181,7 +181,7 @@ def serialize(data):
                 lines.append(f"  {_toml_value(item)},")
             lines.append("]")
         lines.append("")
-    return "\\n".join(lines).rstrip() + "\\n"
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def example_text():
