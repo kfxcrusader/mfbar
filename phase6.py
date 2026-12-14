@@ -50,7 +50,8 @@ class Phase6Services:
         self.swaybg = None
 
     def start(self):
-        self.wallpaper_timer = GLib.timeout_add_seconds(5, self._wallpaper_tick)
+        interval = int(_read_config().get("wallpaper", {}).get("check_interval_seconds", 5))
+        self.wallpaper_timer = GLib.timeout_add_seconds(max(1, interval), self._wallpaper_tick)
         self._wallpaper_tick()
 
     def stop(self):
@@ -214,7 +215,11 @@ class Phase6Services:
         if not os.path.isfile(path):
             return f"wallpaper file not found: {path}"
         if shutil.which("swww"):
-            ok = _spawn(["swww", "img", path, "--transition-type", "fade", "--transition-duration", "1"])
+            options = _read_config().get("wallpaper", {})
+            transition = str(options.get("transition_type", "fade"))
+            duration = str(options.get("transition_duration_seconds", 1))
+            ok = _spawn(["swww", "img", path, "--transition-type", transition,
+                         "--transition-duration", duration])
         elif shutil.which("swaybg"):
             if self.swaybg and self.swaybg.poll() is None:
                 self.swaybg.terminate()
