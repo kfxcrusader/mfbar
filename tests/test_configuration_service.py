@@ -12,7 +12,7 @@ class ConfigurationServiceTests(unittest.TestCase):
         files = {item["path"].rsplit("/", 1)[-1] for item in service.available_domains()}
         self.assertEqual(files, {
             "config.toml", "settings.toml", "widgets.toml", "desktop.toml",
-            "gestures.toml", "keybinds.toml", "style.css",
+            "gestures.toml", "keybinds.toml", "services.toml", "style.css",
         })
 
     def test_toml_serializer_round_trips_nested_tables_and_inline_arrays(self):
