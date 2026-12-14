@@ -86,7 +86,8 @@ class SettingsCenter(Gtk.Application):
             nav.append(heading)
             for domain in ids:
                 title = ("Overview" if domain == "overview" else
-                         "Profiles & backup" if domain == "profiles" else store.DOMAIN_REGISTRY[domain][0])
+                         "Profiles & backup" if domain == "profiles" else
+                         "Desktop tools" if domain == "tools" else store.DOMAIN_REGISTRY[domain][0])
                 button = Gtk.Button(label=title, has_frame=False, halign=Gtk.Align.FILL)
                 button.add_css_class("settings-nav")
                 button.connect("clicked", lambda _b, d=domain: self.show_page(d))
@@ -160,9 +161,10 @@ class SettingsCenter(Gtk.Application):
         self.current = domain
         self._clear_page()
         title = ("Overview" if domain == "overview" else
-                 "Profiles & backup" if domain == "profiles" else store.DOMAIN_REGISTRY[domain][0])
+                 "Profiles & backup" if domain == "profiles" else
+                 "Desktop tools" if domain == "tools" else store.DOMAIN_REGISTRY[domain][0])
         self.page_title.set_text(title)
-        self.save_button.set_visible(domain not in ("overview", "profiles"))
+        self.save_button.set_visible(domain not in ("overview", "profiles", "tools"))
         for key, button in self.nav_rows.items():
             button.add_css_class("active") if key == domain else button.remove_css_class("active")
         if domain == "overview":
@@ -170,6 +172,9 @@ class SettingsCenter(Gtk.Application):
             return
         if domain == "profiles":
             self._profiles_page()
+            return
+        if domain == "tools":
+            self._tools_page()
             return
         self._domain_page(domain)
 
@@ -359,6 +364,70 @@ class SettingsCenter(Gtk.Application):
         advanced.set_child(advanced_box)
         self.page_box.append(advanced)
 
+
+    def _tools_page(self):
+        intro = self._card(
+            "Desktop controls",
+            "Run common mfutils actions directly from Settings Center. These controls communicate with the running mfutils service; no separate utility window is required."
+        )
+        self.page_box.append(intro)
+
+        capture = self._card("Screenshots & recording", "Screenshots use grim/slurp. Recording uses wf-recorder when installed.")
+        self.page_box.append(capture)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for label, command in (("Screenshot", "screenshot"), ("Select region", "screenshot region"),
+                               ("Start recording", "record start"), ("Stop recording", "record stop")):
+            button = Gtk.Button(label=label)
+            button.connect("clicked", lambda _b, cmd=command: self._run_tool(cmd))
+            row.append(button)
+        capture.append(row)
+
+        display = self._card("Displays & brightness", "Inspect connected outputs and adjust a backlight without opening Screen Tools.")
+        self.page_box.append(display)
+        display_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        refresh = Gtk.Button(label="Refresh displays")
+        refresh.connect("clicked", lambda *_: self._run_tool("displays"))
+        display_row.append(refresh)
+        display_entry = Gtk.Entry(placeholder_text="Brightness percentage (0–100)", width_chars=24)
+        display_row.append(display_entry)
+        apply_brightness = Gtk.Button(label="Set brightness")
+        apply_brightness.connect("clicked", lambda *_: self._run_tool("brightness set " + display_entry.get_text().strip()))
+        display_row.append(apply_brightness)
+        display.append(display_row)
+
+        desktop = self._card("Desktop actions", "Wallpaper, night light, media, lock and system controls.")
+        self.page_box.append(desktop)
+        wallpaper_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        wallpaper_entry = Gtk.Entry(placeholder_text="Wallpaper image path", hexpand=True)
+        wallpaper_row.append(wallpaper_entry)
+        set_wallpaper = Gtk.Button(label="Set wallpaper")
+        set_wallpaper.connect("clicked", lambda *_: self._run_tool("wallpaper set " + wallpaper_entry.get_text().strip())
+                              if wallpaper_entry.get_text().strip() else self.status.set_text("Enter a wallpaper path first."))
+        wallpaper_row.append(set_wallpaper)
+        status_wallpaper = Gtk.Button(label="Wallpaper status")
+        status_wallpaper.connect("clicked", lambda *_: self._run_tool("wallpaper status"))
+        wallpaper_row.append(status_wallpaper)
+        desktop.append(wallpaper_row)
+
+        action_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for label, command in (("Night light", "nightlight toggle"), ("Control Center", "control"),
+                               ("Media controls", "media"), ("Lock session", "lock"),
+                               ("Power menu", "power"), ("Advanced Screen Tools", "screen-tools")):
+            button = Gtk.Button(label=label)
+            button.connect("clicked", lambda _b, cmd=command: self._run_tool(cmd))
+            action_row.append(button)
+        desktop.append(action_row)
+
+        note = self._card("More advanced controls", "Display modes, ICC profiles, touchpad gesture bindings and detailed screen recording options remain available in Advanced Screen Tools. Their existing CLI commands continue to work.")
+        self.page_box.append(note)
+
+    def _run_tool(self, command):
+        try:
+            result = ipc.send(command, 1.5)
+            self.status.set_text(result or "Command sent.")
+        except OSError:
+            self.status.set_text("mfutils is not running. Start mfutils first, then retry.")
+
     def _field(self, domain, path, value):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         row.add_css_class("settings-field")
@@ -456,14 +525,15 @@ class SettingsCenter(Gtk.Application):
         query = self.search.get_text().strip().casefold()
         for domain, button in self.nav_rows.items():
             title = ("Overview" if domain == "overview" else
-                     "Profiles & backup" if domain == "profiles" else store.DOMAIN_REGISTRY[domain][0])
-            description = "" if domain in ("overview", "profiles") else store.DOMAIN_REGISTRY[domain][1]
+                     "Profiles & backup" if domain == "profiles" else
+                     "Desktop tools" if domain == "tools" else store.DOMAIN_REGISTRY[domain][0])
+            description = "" if domain in ("overview", "profiles", "tools") else store.DOMAIN_REGISTRY[domain][1]
             rows = self.field_rows.get(domain, [])
             matches = [row for row in rows if not query or query in getattr(row, "search_text", "")]
             for row in rows:
                 row.set_visible(not query or query in getattr(row, "search_text", ""))
             indexed_match = False
-            if query and domain not in ("overview", "profiles"):
+            if query and domain not in ("overview", "profiles", "tools"):
                 try:
                     raw = store.read_domain(domain)
                     if store.DOMAIN_REGISTRY[domain][3] == "css":
