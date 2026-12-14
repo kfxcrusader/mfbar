@@ -163,22 +163,26 @@ trigger so it can be revealed again.
 
 ## Phase 4 declarative widget engine
 
-Phase 4 introduces TOML-defined desktop widgets. The installer creates
-\`~/.config/mfutils/widgets.toml\` on first install without overwriting an existing file.
+Phase 4 includes a TOML-driven desktop widget runtime and a visual editor. The installer creates
+`~/.config/mfutils/widgets.toml` on first install without overwriting an existing file.
 
 | Command | Purpose |
 |---|---|
-| \`mfutils widgets\` | Toggle all enabled declarative desktop widgets |
-| \`mfutils widget-editor\` | Open the TOML editor, validate, save and preview changes |
-| \`mfutils widget-inspect\` | Inspect live reactive state values and filter by key |
+| `mfutils widgets` | Toggle all enabled declarative desktop widgets |
+| `mfutils widget-editor` | Open the visual widget editor |
+| `mfutils widget-inspect` | Inspect live reactive state values and filter by key |
 
-The widget runtime currently supports \`label\`, \`clock\`, \`state\`, \`progress\`, \`button\`,
-\`separator\` and \`spacer\` items. State items subscribe directly to the shared StateStore.
-Widget windows support four screen corners, dimensions, spacing and padding.
+The visual editor has three main areas:
+
+- **Element palette:** add labels, clocks, state values, progress bars, buttons, separators, spacers, and row/column/grid containers. Palette elements can be dragged onto the preview canvas or added with a click.
+- **Desktop preview:** see the widget's approximate position based on its selected screen corner. Select an element to edit it; drag elements to reorder them, or use the move buttons.
+- **Properties inspector:** change widget title, screen corner, layout, dimensions, monitor, spacing, colors and enabled state. Element properties include text, state keys, formats, commands, font size, weight, and container spacing.
+
+Choose **Save and preview** to validate and write the changes to `widgets.toml`, then reload the active desktop widgets. The State Inspector remains available from the editor. The TOML file remains the source of truth and can still be edited by hand.
 
 Example:
 
-\`\`\`toml
+```toml
 [widgets.system]
 title = "SYSTEM"
 anchor = "top-right"
@@ -189,12 +193,9 @@ items = [
   { type = "progress", key = "system.memory", label = "Memory" },
   { type = "button", label = "Control Center", command = "mfutils control" },
 ]
-\`\`\`
+```
 
-Edit the file with \`mfutils widget-editor\`, choose **Validate**, then **Save and Preview**.
-The inspector shows the live state keys available to widgets. Button commands are executed by the
-user's shell, so only add commands you trust. The editor currently edits the TOML definition directly;
-drag-and-drop visual layout editing and richer widget containers are planned for the remainder of Phase 4.
+The visual canvas is an editor preview, not a screenshot of the live desktop; use **Save and preview** to check the actual layer-shell result. Button commands are executed by the user's shell, so only add commands you trust. The editor writes normalized TOML when saving, so comments in the file are not retained.
 
 ## Config reference
 
