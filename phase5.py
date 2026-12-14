@@ -226,7 +226,7 @@ class Phase5Services:
         bindings = data.setdefault("bindings", {})
         if parts[0] == "remove":
             bindings.pop(action, None)
-        elif value:
+        elif value and "\n" not in value and "\r" not in value:
             bindings[action] = value
         else:
             return "Provide a command for this gesture."
