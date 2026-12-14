@@ -259,19 +259,20 @@ class DesktopServices:
         old = self.windows.pop(key, None)
         if old: old.destroy()
         win = Gtk.Window(application=self.app, title="mfutils OSD")
-        win.set_default_size(300, 64); win.set_resizable(False)
+        opts = _config().get("services", {}).get("osd", {})
+        win.set_default_size(int(opts.get("width", 300)), 64); win.set_resizable(False)
         win.add_css_class("mfutils-osd")
         LS.init_for_window(win); LS.set_layer(win, LS.Layer.OVERLAY)
         LS.set_anchor(win, LS.Edge.TOP, True)
-        LS.set_margin(win, LS.Edge.TOP, 24)
+        LS.set_margin(win, LS.Edge.TOP, int(_config().get("services", {}).get("osd", {}).get("top_margin", 24)))
         label = Gtk.Label(label=str(message)); label.set_margin_top(14)
         label.set_margin_bottom(14); label.set_margin_start(20); label.set_margin_end(20)
         label.add_css_class("osd-" + (level if level in ("info", "success", "warning") else "info"))
         win.set_child(label); self.windows[key] = win; win.present()
-        opts = _config().get("services", {}).get("osd", {})
         duration = opts.get("duration_ms", duration)
-        GLib.timeout_add(max(int(opts.get("minimum_duration_ms", 500)), min(int(duration), int(opts.get("maximum_duration_ms", 10000))),
-                         lambda: (self._destroy("osd", win), GLib.SOURCE_REMOVE)[1])
+        bounded = max(int(opts.get("minimum_duration_ms", 500)),
+                      min(int(duration), int(opts.get("maximum_duration_ms", 10000))))
+        GLib.timeout_add(bounded, lambda: (self._destroy("osd", win), GLib.SOURCE_REMOVE)[1])
         return "displayed"
 
     def _destroy(self, key, win):
@@ -305,6 +306,9 @@ class DesktopServices:
         return "opened"
 
     def _confirm_power(self, command):
+        if not _config().get("services", {}).get("power_menu", {}).get("confirm_actions", True):
+            _run(command)
+            return
         dialog = Gtk.AlertDialog(message="Run this power action?", detail="This will affect your current session or computer.")
         dialog.set_buttons(["Cancel", "Continue"]); dialog.set_cancel_button(0); dialog.set_default_button(0)
         dialog.choose(self.windows.get("power"), None,
@@ -317,7 +321,8 @@ class DesktopServices:
         except Exception: pass
 
     def launcher(self):
-        win = self._window("launcher", "Application launcher", 560, 520)
+        opts = _config().get("services", {}).get("launcher", {})
+        win = self._window("launcher", "Application launcher", int(opts.get("width", 560)), int(opts.get("height", 520)))
         if not win: return "opened"
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         root.set_margin_top(12); root.set_margin_bottom(12)
