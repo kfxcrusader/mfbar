@@ -85,7 +85,8 @@ class SettingsCenter(Gtk.Application):
             heading.add_css_class("settings-group")
             nav.append(heading)
             for domain in ids:
-                title = "Overview" if domain == "overview" else store.DOMAIN_REGISTRY[domain][0]
+                title = {"overview": "Overview", "profiles": "Profiles & backup"}.get(
+                    domain, store.DOMAIN_REGISTRY[domain][0])
                 button = Gtk.Button(label=title, has_frame=False, halign=Gtk.Align.FILL)
                 button.add_css_class("settings-nav")
                 button.connect("clicked", lambda _b, d=domain: self.show_page(d))
@@ -158,13 +159,17 @@ class SettingsCenter(Gtk.Application):
     def show_page(self, domain):
         self.current = domain
         self._clear_page()
-        title = "Overview" if domain == "overview" else store.DOMAIN_REGISTRY[domain][0]
+        title = {"overview": "Overview", "profiles": "Profiles & backup"}.get(
+            domain, store.DOMAIN_REGISTRY[domain][0])
         self.page_title.set_text(title)
-        self.save_button.set_visible(domain != "overview")
+        self.save_button.set_visible(domain not in ("overview", "profiles"))
         for key, button in self.nav_rows.items():
             button.add_css_class("active") if key == domain else button.remove_css_class("active")
         if domain == "overview":
             self._overview()
+            return
+        if domain == "profiles":
+            self._profiles_page()
             return
         self._domain_page(domain)
 
@@ -209,6 +214,87 @@ class SettingsCenter(Gtk.Application):
         backup = Gtk.Button(label="Create full configuration backup", halign=Gtk.Align.START)
         backup.connect("clicked", self._backup_all)
         info.append(backup)
+
+    def _profiles_page(self):
+        intro = self._card("Profiles",
+            "A profile captures your complete mfutils setup, including bars, widgets, wallpapers, gestures, service preferences and CSS.")
+        self.page_box.append(intro)
+        name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        name_entry = Gtk.Entry(placeholder_text="New profile name", hexpand=True)
+        save = Gtk.Button(label="Save current setup")
+        save.connect("clicked", lambda *_: self._save_profile(name_entry.get_text()))
+        name_row.append(name_entry); name_row.append(save)
+        intro.append(name_row)
+
+        names = config.list_profiles()
+        profiles = self._card("Saved profiles", "Activating a profile first backs up the configuration it replaces.")
+        self.page_box.append(profiles)
+        if names:
+            picker = Gtk.DropDown.new_from_strings(names)
+            actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            activate = Gtk.Button(label="Activate profile")
+            activate.connect("clicked", lambda *_: self._activate_profile(names[picker.get_selected()])
+                           if picker.get_selected() < len(names) else None)
+            delete = Gtk.Button(label="Delete profile")
+            delete.connect("clicked", lambda *_: self._delete_profile(names[picker.get_selected()])
+                         if picker.get_selected() < len(names) else None)
+            actions.append(picker); actions.append(activate); actions.append(delete)
+            profiles.append(actions)
+        else:
+            empty = Gtk.Label(label="No saved profiles yet.", xalign=0)
+            empty.add_css_class("settings-muted")
+            profiles.append(empty)
+
+        backups = self._card("Configuration backups", "Backups are stored locally under ~/.local/state/mfutils/config-backups.")
+        self.page_box.append(backups)
+        backup_button = Gtk.Button(label="Create full backup", halign=Gtk.Align.START)
+        backup_button.connect("clicked", self._backup_all)
+        backups.append(backup_button)
+        snapshots = sorted((p.name for p in store.BACKUPS.iterdir() if p.is_dir()), reverse=True) if store.BACKUPS.exists() else []
+        if snapshots:
+            picker = Gtk.DropDown.new_from_strings(snapshots)
+            restore = Gtk.Button(label="Restore selected backup")
+            restore.connect("clicked", lambda *_: self._restore_snapshot(snapshots[picker.get_selected()])
+                            if picker.get_selected() < len(snapshots) else None)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            row.append(picker); row.append(restore)
+            backups.append(row)
+        else:
+            empty = Gtk.Label(label="No backups have been created yet.", xalign=0)
+            empty.add_css_class("settings-muted")
+            backups.append(empty)
+
+    def _save_profile(self, name):
+        result = config.save_profile(name)
+        self.status.set_text(result)
+        self.show_page("profiles")
+
+    def _activate_profile(self, name):
+        result = config.use_profile(name)
+        self.status.set_text(result)
+        if not result.startswith("error:"):
+            try:
+                reply = ipc.send("reload", 0.8)
+                self.status.set_text(result + " · " + reply)
+            except OSError:
+                self.status.set_text(result + " · Restart mfutils to apply the active bar configuration.")
+        self.show_page("profiles")
+
+    def _delete_profile(self, name):
+        self.status.set_text(config.delete_profile(name))
+        self.show_page("profiles")
+
+    def _restore_snapshot(self, name):
+        try:
+            result = store.restore_snapshot(name)
+            self.status.set_text(result)
+            try:
+                self.status.set_text(result + " · " + ipc.send("reload", 0.8))
+            except OSError:
+                self.status.set_text(result + " · Restart mfutils to apply runtime changes.")
+        except Exception as exc:
+            self.status.set_text(f"Could not restore backup: {exc}")
+        self.show_page("profiles")
 
     def _domain_page(self, domain):
         title, description, filename, kind = store.DOMAIN_REGISTRY[domain]
@@ -369,14 +455,15 @@ class SettingsCenter(Gtk.Application):
     def _filter_navigation(self, *_):
         query = self.search.get_text().strip().casefold()
         for domain, button in self.nav_rows.items():
-            title = "overview" if domain == "overview" else store.DOMAIN_REGISTRY[domain][0]
-            description = "" if domain == "overview" else store.DOMAIN_REGISTRY[domain][1]
+            title = {"overview": "Overview", "profiles": "Profiles & backup"}.get(
+                domain, store.DOMAIN_REGISTRY[domain][0])
+            description = "" if domain in ("overview", "profiles") else store.DOMAIN_REGISTRY[domain][1]
             rows = self.field_rows.get(domain, [])
             matches = [row for row in rows if not query or query in getattr(row, "search_text", "")]
             for row in rows:
                 row.set_visible(not query or query in getattr(row, "search_text", ""))
             indexed_match = False
-            if query and domain != "overview":
+            if query and domain not in ("overview", "profiles"):
                 try:
                     raw = store.read_domain(domain)
                     if store.DOMAIN_REGISTRY[domain][3] == "css":
