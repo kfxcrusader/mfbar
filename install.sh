@@ -101,6 +101,10 @@ if [ ! -e "$CONF/desktop.toml" ] && [ -e "$SRC/examples/desktop.toml" ]; then
   cp "$SRC/examples/desktop.toml" "$CONF/desktop.toml"
   echo "created $CONF/desktop.toml"
 fi
+if [ ! -e "$CONF/services.toml" ] && [ -e "$SRC/examples/services.toml" ]; then
+  cp "$SRC/examples/services.toml" "$CONF/services.toml"
+  echo "created $CONF/services.toml"
+fi
 
 # ---- pywayland (workspaces module) in a venv that can still see the system PyGObject
 if [ "$PYWL" = 1 ]; then
