@@ -504,8 +504,10 @@ class App(Gtk.Application):
         self.providers = ProviderManager(self.state)
         from desktop import DesktopServices
         from phase3 import Phase3Services
+        from phase5 import Phase5Services
         self.desktop = DesktopServices(self)
         self.phase3 = Phase3Services(self, self.state)
+        self.phase5 = Phase5Services(self)
         self.widget_engine = None
         self.bars, self.bar, self.css_provider = {}, None, None
 
@@ -573,6 +575,7 @@ class App(Gtk.Application):
     def do_shutdown(self):
         if self.widget_engine:
             self.widget_engine.stop()
+        self.phase5.stop()
         self.phase3.stop()
         self.desktop.stop()
         self.providers.stop()
@@ -608,6 +611,11 @@ class App(Gtk.Application):
         s.add("widgets", lambda a: (GLib.idle_add(lambda: (self.widget_engine.toggle(), False)[1]), "toggling declarative widgets")[1])
         s.add("widget-editor", lambda a: (GLib.idle_add(lambda: (self.widget_engine.editor_window(), False)[1]), "opening widget editor")[1])
         s.add("widget-inspect", lambda a: (GLib.idle_add(lambda: (self.widget_engine.inspector_window(), False)[1]), "opening widget state inspector")[1])
+        s.add("screen-tools", lambda a: (GLib.idle_add(lambda: (self.phase5.open_window(), False)[1]), "opening screen tools")[1])
+        s.add("screenshot", lambda a: self.phase5.screenshot(a.strip().lower() == "region"))
+        s.add("record", lambda a: self.phase5.start_recording() if a.strip().lower() == "start" else self.phase5.stop_recording() if a.strip().lower() == "stop" else "usage: mfutils record [start|stop]")
+        s.add("displays", lambda a: self.phase5.displays())
+        s.add("lock", lambda a: self.phase5.lock())
         s.add("nightlight", self.command_nightlight)
         s.add("island", lambda a: (GLib.idle_add(lambda: (self.phase3.osd(a.strip() or "mfutils"), False)[1]), "displayed")[1])
         try: s.start()
