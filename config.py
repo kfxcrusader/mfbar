@@ -121,19 +121,21 @@ def use_profile(name, explicit=None):
     if not os.path.isfile(config_file):
         return f"error: profile '{name}' does not exist"
     target_config = explicit or os.path.join(CONF, "config.toml")
-    target_dir = os.path.dirname(os.path.abspath(target_config))
-    os.makedirs(target_dir, exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(target_config)), exist_ok=True)
     backup = os.path.join(PROFILES, f".backup-{int(time.time())}")
     os.makedirs(backup, exist_ok=True)
     complete = os.path.isfile(os.path.join(source, PROFILE_COMPLETE))
     files = PROFILE_FILES if complete else ("config.toml", "settings.toml")
     destinations = {filename: (target_config if filename == "config.toml" else os.path.join(CONF, filename))
                     for filename in files}
-    # Back up every affected current file before changing anything.
+    existed = set()
     for filename, destination in destinations.items():
         if os.path.isfile(destination):
+            existed.add(filename)
             shutil.copy2(destination, os.path.join(backup, filename))
+
     staged = []
+    changed = []
     try:
         for filename, destination in destinations.items():
             src = os.path.join(source, filename)
@@ -142,18 +144,36 @@ def use_profile(name, explicit=None):
                 fd, temporary = tempfile.mkstemp(prefix=".mfutils-profile-", dir=os.path.dirname(destination))
                 os.close(fd)
                 shutil.copy2(src, temporary)
-                staged.append((temporary, destination))
-        for temporary, destination in staged:
+                staged.append((filename, temporary, destination))
+        for filename, temporary, destination in staged:
             os.replace(temporary, destination)
+            changed.append(filename)
         if complete:
             for filename, destination in destinations.items():
-                if not os.path.isfile(os.path.join(source, filename)):
+                if not os.path.isfile(os.path.join(source, filename)) and os.path.exists(destination):
+                    os.unlink(destination)
+                    changed.append(filename)
+    except Exception as exc:
+        # Roll back every path that may have changed, using the snapshot made above.
+        rollback_errors = []
+        for filename in changed:
+            destination = destinations[filename]
+            saved = os.path.join(backup, filename)
+            try:
+                if filename in existed and os.path.isfile(saved):
+                    fd, temporary = tempfile.mkstemp(prefix=".mfutils-rollback-", dir=os.path.dirname(destination))
+                    os.close(fd)
+                    shutil.copy2(saved, temporary)
+                    os.replace(temporary, destination)
+                else:
                     try: os.unlink(destination)
                     except FileNotFoundError: pass
-    except Exception as exc:
-        for temporary, _destination in staged:
+            except Exception as rollback_error:
+                rollback_errors.append(f"{filename}: {rollback_error}")
+        for _filename, temporary, _destination in staged:
             try: os.unlink(temporary)
             except FileNotFoundError: pass
-        return f"error: profile restore failed; previous files backed up in {backup}: {exc}"
+        detail = f"; rollback errors: {', '.join(rollback_errors)}" if rollback_errors else ""
+        return f"error: profile restore failed; backup retained at {backup}: {exc}{detail}"
     return f"activated profile '{name}' (configuration backup: {backup})"
 
