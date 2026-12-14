@@ -87,7 +87,7 @@ def list_profiles():
 
 
 PROFILE_FILES = ("config.toml", "settings.toml", "widgets.toml", "desktop.toml",
-                 "gestures.toml", "keybinds.toml", "style.css")
+                 "gestures.toml", "keybinds.toml", "services.toml", "style.css")
 PROFILE_COMPLETE = ".mfutils-profile-complete"
 
 
