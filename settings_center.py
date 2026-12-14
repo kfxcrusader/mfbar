@@ -8,7 +8,7 @@ import tomllib
 
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 
 import configuration_service as store
 import config
@@ -143,7 +143,7 @@ class SettingsCenter(Gtk.Application):
         entry, textview, spinbutton, dropdown { background: #181825; color: #cdd6f4; }
         button { border-radius: 8px; }
         """)
-        Gtk.StyleContext.add_provider_for_display(self.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 5)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 5)
         self.css_provider = css
 
     def _clear_page(self):
@@ -196,6 +196,14 @@ class SettingsCenter(Gtk.Application):
         info = self._card("How changes are saved",
             "Each section keeps its existing TOML file for compatibility. Changes are validated before saving, and the previous file is backed up automatically. Advanced users can still edit TOML directly.")
         self.page_box.append(info)
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for label, command in (("Control Center", "control"), ("Screen Tools", "screen-tools"),
+                               ("Widget Editor", "widget-editor"), ("Media", "media"),
+                               ("Power Menu", "power")):
+            button = Gtk.Button(label=label)
+            button.connect("clicked", lambda _b, cmd=command: self._launch_runtime(cmd))
+            actions.append(button)
+        info.append(actions)
         backup = Gtk.Button(label="Create full configuration backup", halign=Gtk.Align.START)
         backup.connect("clicked", self._backup_all)
         info.append(backup)
@@ -232,6 +240,14 @@ class SettingsCenter(Gtk.Application):
         for key_path, value in _flatten(data):
             card.append(self._field(domain, key_path, value))
         self.page_box.append(card)
+        if domain == "widgets":
+            edit = Gtk.Button(label="Open visual widget editor", halign=Gtk.Align.START)
+            edit.connect("clicked", lambda *_: self._launch_runtime("widget-editor"))
+            self.page_box.append(edit)
+        elif domain == "desktop":
+            wallpaper = Gtk.Button(label="Open wallpaper status", halign=Gtk.Align.START)
+            wallpaper.connect("clicked", lambda *_: self._launch_runtime("wallpaper status"))
+            self.page_box.append(wallpaper)
 
         advanced = Gtk.Expander(label="Advanced TOML editor")
         advanced_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -322,6 +338,13 @@ class SettingsCenter(Gtk.Application):
             except OSError:
                 self.status.set_text(self.status.get_text() + " · Start mfutils to apply runtime changes.")
 
+    def _launch_runtime(self, command):
+        try:
+            result = ipc.send(command, 0.8)
+            self.status.set_text(result)
+        except OSError:
+            self.status.set_text("mfutils is not running. Start the desktop service first, then retry.")
+
     def _backup_all(self, *_):
         try:
             path = store.backup_all()
@@ -338,7 +361,7 @@ class SettingsCenter(Gtk.Application):
 
     def do_shutdown(self):
         if self.css_provider:
-            Gtk.StyleContext.remove_provider_for_display(self.get_display(), self.css_provider)
+            Gtk.StyleContext.remove_provider_for_display(Gdk.Display.get_default(), self.css_provider)
 
 
 def run_settings_center():
