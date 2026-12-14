@@ -34,7 +34,7 @@ DOMAIN_REGISTRY = {
 }
 
 NAV_GROUPS = [
-    ("General", ["overview"]),
+    ("General", ["overview", "profiles"]),
     ("Desktop", ["bar", "widgets", "desktop"]),
     ("Behavior", ["bar_overrides", "gestures", "keybinds", "services"]),
     ("Advanced", ["appearance"]),
