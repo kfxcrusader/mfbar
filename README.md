@@ -197,6 +197,33 @@ items = [
 
 The visual canvas is an editor preview, not a screenshot of the live desktop; use **Save and preview** to check the actual layer-shell result. Button commands are executed by the user's shell, so only add commands you trust. The editor writes normalized TOML when saving, so comments in the file are not retained.
 
+## Phase 5 screen tools
+
+Phase 5 begins with Wayland screenshot and recording tools, session locking, and display inspection.
+The tools detect optional utilities at runtime; they do not require every feature to be installed.
+
+| Command | Purpose |
+|---|---|
+| `mfutils screen-tools` | Open the screen tools window |
+| `mfutils screenshot` | Capture the full screen with `grim` |
+| `mfutils screenshot region` | Select and capture a region with `slurp` and `grim` |
+| `mfutils record start` | Start a screen recording with `wf-recorder` |
+| `mfutils record stop` | Stop and save the current recording |
+| `mfutils displays` | List connected displays with `wlr-randr` |
+| `mfutils lock` | Request that the current login session lock |
+
+Screenshots are saved under `~/Pictures/Screenshots`; recordings are saved under
+`~/Videos/Recordings`. The file names include a timestamp. Install the optional Fedora packages with:
+
+```sh
+sudo dnf install grim slurp wf-recorder wlr-randr
+```
+
+The display page currently provides read-only display information. Resolution/refresh-rate arrangement,
+RGB/backlight controls, ICC profile management, and configurable gestures are later Phase 5 milestones;
+support will depend on the compositor, hardware and available protocols. Locking delegates to
+`loginctl lock-session` and therefore requires a working session-lock integration.
+
 ## Config reference
 
 A config can use `[style]`, `[bar_bend]`, `[text_bend]`, `[layout]`, `[modules.NAME]`,
