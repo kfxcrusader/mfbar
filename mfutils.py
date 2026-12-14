@@ -708,9 +708,9 @@ class App(Gtk.Application):
 
 def main():
     args = sys.argv[1:]
-    if args and args[0] == "settings":
-        from settings import run_settings
-        return run_settings()
+    if args and args[0] in ("settings", "configure"):
+        from settings_center import run_settings_center
+        return run_settings_center()
     if args and args[0] == "run": args = args[1:]
     explicit = args.pop(0) if args and args[0].endswith(".toml") else None
     if args:   # anything else is a command for the running instance
