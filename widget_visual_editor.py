@@ -1,12 +1,10 @@
 """GTK4 visual editor for declarative mfutils desktop widgets."""
 import copy
-import re
-
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
-from gi.repository import Gdk, Gio, GLib, GObject, Gtk
+from gi.repository import Gdk, GObject, Gtk
 
 import widget_config
 
@@ -168,6 +166,7 @@ class WidgetVisualEditor:
 
     def _on_close(self, *_):
         self.engine.editor = None
+        Gtk.StyleContext.remove_provider_for_display(Gdk.Display.get_default(), self.css_provider)
         return False
 
     def present(self):
