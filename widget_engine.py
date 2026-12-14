@@ -272,61 +272,9 @@ class WidgetEngine:
         if self.editor:
             self.editor.present()
             return "widget editor opened"
-        win = Gtk.Window(application=self.app, title="mfutils Widget Editor")
-        win.set_default_size(850, 650)
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        root.set_margin_top(12); root.set_margin_bottom(12)
-        root.set_margin_start(12); root.set_margin_end(12)
-        heading = Gtk.Label(label="Declarative Widget Editor", xalign=0)
-        heading.add_css_class("mf4-title")
-        root.append(heading)
-        note = Gtk.Label(label="Edit widgets.toml below. Save validates the configuration and previews the configured widgets.", xalign=0, wrap=True)
-        note.add_css_class("mf4-muted")
-        root.append(note)
-        buffer = Gtk.TextBuffer()
-        try:
-            with open(widget_config.WIDGETS_FILE, encoding="utf-8") as stream:
-                source = stream.read()
-        except FileNotFoundError:
-            source = widget_config.example_text()
-        buffer.set_text(source)
-        view = Gtk.TextView(buffer=buffer, monospace=True, wrap_mode=Gtk.WrapMode.NONE)
-        view.add_css_class("mf4-editor")
-        scroll = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
-        scroll.set_child(view)
-        root.append(scroll)
-        status = Gtk.Label(label="", xalign=0)
-        status.add_css_class("mf4-muted")
-        root.append(status)
-        actions = Gtk.Box(spacing=8)
-        save = Gtk.Button(label="Save and Preview")
-        validate = Gtk.Button(label="Validate")
-        inspect = Gtk.Button(label="Open State Inspector")
-        actions.append(save); actions.append(validate); actions.append(inspect)
-        root.append(actions)
-
-        def source_text():
-            return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), True)
-
-        def check(_button=None, write=False):
-            try:
-                if write:
-                    widget_config.save_text(source_text())
-                    result = self.show()
-                    status.set_text(result)
-                else:
-                    import tomllib
-                    widget_config.validate(tomllib.loads(source_text()))
-                    status.set_text("Configuration is valid.")
-            except Exception as exc:
-                status.set_text(str(exc))
-        save.connect("clicked", lambda *_: check(write=True))
-        validate.connect("clicked", check)
-        inspect.connect("clicked", lambda *_: self.inspector_window())
-        win.set_child(root)
-        win.connect("close-request", lambda *_: (setattr(self, "editor", None), False)[1])
-        self.editor = win
-        win.present()
+        from widget_visual_editor import WidgetVisualEditor
+        editor = WidgetVisualEditor(self)
+        self.editor = editor.window
         return "widget editor opened"
 
     def inspector_window(self):
