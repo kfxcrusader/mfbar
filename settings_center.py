@@ -50,7 +50,7 @@ class SettingsCenter(Gtk.Application):
         self.page_box = None
         self.status = None
         self.search = None
-        self.nav_rows = {}
+        self.nav_rows = {}\n        self.field_rows = {}
 
     def do_activate(self):
         if self.window:
@@ -232,14 +232,19 @@ class SettingsCenter(Gtk.Application):
             warning = self._card("Configuration needs attention", str(exc) + " Use Advanced TOML to repair the file.")
             self.page_box.append(warning)
         self.domain_data[domain] = ("toml", copy.deepcopy(data))
+        self.field_rows[domain] = []
         card = self._card(title, description + f" File: {path}")
         if not data:
             empty = Gtk.Label(label="This file is empty or has not been created yet.", xalign=0)
             empty.add_css_class("settings-muted")
             card.append(empty)
         for key_path, value in _flatten(data):
+            if domain == "bar" and key_path[:1] == ("layout",):
+                continue
             card.append(self._field(domain, key_path, value))
         self.page_box.append(card)
+        if domain == "bar":
+            self.page_box.append(self._module_placement_card(data))
         if domain == "widgets":
             edit = Gtk.Button(label="Open visual widget editor", halign=Gtk.Align.START)
             edit.connect("clicked", lambda *_: self._launch_runtime("widget-editor"))
@@ -269,6 +274,8 @@ class SettingsCenter(Gtk.Application):
     def _field(self, domain, path, value):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         row.add_css_class("settings-field")
+        row.search_text = (" ".join(path) + " " + ".".join(path)).casefold()
+        self.field_rows.setdefault(domain, []).append(row)
         label = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
         label.append(Gtk.Label(label=" · ".join(path).replace("_", " ").title(), xalign=0))
         label.append(Gtk.Label(label=".".join(path), xalign=0))
@@ -357,7 +364,11 @@ class SettingsCenter(Gtk.Application):
         for domain, button in self.nav_rows.items():
             title = "overview" if domain == "overview" else store.DOMAIN_REGISTRY[domain][0]
             description = "" if domain == "overview" else store.DOMAIN_REGISTRY[domain][1]
-            button.set_visible(not query or query in title.casefold() or query in description.casefold())
+            rows = self.field_rows.get(domain, [])
+            matches = [row for row in rows if not query or query in getattr(row, "search_text", "")]
+            for row in rows:
+                row.set_visible(not query or query in getattr(row, "search_text", ""))
+            button.set_visible(not query or query in title.casefold() or query in description.casefold() or bool(matches))
 
     def do_shutdown(self):
         if self.css_provider:
