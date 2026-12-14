@@ -4,7 +4,8 @@ import tomllib
 import unittest
 from unittest import mock
 
-import configuration_service as service\nimport config as app_config
+import configuration_service as service
+import config as app_config
 
 
 class ConfigurationServiceTests(unittest.TestCase):
@@ -74,7 +75,7 @@ class ConfigurationServiceTests(unittest.TestCase):
 
     def test_service_settings_reject_unsafe_numeric_ranges(self):
         with self.assertRaises(ValueError):
-            service.validate_domain("services", "[notifications]\\nwidth = 20")
+            service.validate_domain("services", "[notifications]\nwidth = 20")
 
     def test_complete_profiles_include_service_and_widget_settings(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -82,9 +83,9 @@ class ConfigurationServiceTests(unittest.TestCase):
             conf = root / "config"
             profiles = root / "profiles"
             conf.mkdir()
-            (conf / "config.toml").write_text("[style]\\nheight = 40\\n")
-            (conf / "widgets.toml").write_text("[widgets.test]\\nenabled = true\\n")
-            (conf / "services.toml").write_text("[notifications]\\nwidth = 420\\n")
+            (conf / "config.toml").write_text("[style]\nheight = 40\n")
+            (conf / "widgets.toml").write_text("[widgets.test]\nenabled = true\n")
+            (conf / "services.toml").write_text("[notifications]\nwidth = 420\n")
             old_values = (app_config.CONF, app_config.SETTINGS, app_config.PROFILES)
             try:
                 app_config.CONF = str(conf)
@@ -94,7 +95,7 @@ class ConfigurationServiceTests(unittest.TestCase):
                 saved = profiles / "desktop"
                 self.assertTrue((saved / "widgets.toml").is_file())
                 self.assertTrue((saved / "services.toml").is_file())
-                (conf / "services.toml").write_text("[notifications]\\nwidth = 300\\n")
+                (conf / "services.toml").write_text("[notifications]\nwidth = 300\n")
                 app_config.use_profile("desktop")
                 self.assertIn("width = 420", (conf / "services.toml").read_text())
             finally:
