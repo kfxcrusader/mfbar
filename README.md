@@ -26,7 +26,7 @@ bash install.sh --uninstall [--purge]   # --purge also deletes ~/.config/mfutils
 | Program | `~/.local/share/mfutils/` |
 | Launcher | `~/.local/bin/mfutils` |
 | Your config | `~/.config/mfutils/config.toml` (never overwritten by the installer) |
-| Your CSS | `~/.config/mfutils/style.css` |
+| Your CSS | `~/.config/mfutils/style.css` |\n| Service settings | `~/.config/mfutils/services.toml` |
 | Your plugins | `~/.config/mfutils/modules/*.py` |
 | Ready-made presets | `~/.local/share/mfutils/examples/` |
 
@@ -62,7 +62,11 @@ Configuration remains in the existing TOML files under `~/.config/mfutils` so sc
 manual edits remain compatible. Each section validates its data before saving and creates a
 timestamped backup of the previous file under `~/.local/state/mfutils/config-backups`.
 The Advanced TOML editor is available within each TOML section for options that are not yet
-represented by dedicated controls. CSS has its own editor.
+represented by dedicated controls. CSS has its own editor. The installer creates
+`services.toml` on first install without overwriting an existing file. It controls notification
+size/timing, launcher and clipboard dimensions/history limits, emoji layout, OSD timing, power
+confirmation, night-light temperature, dynamic-island sizing/timing, screenshot/recording
+destinations, and wallpaper transition behavior.
 
 The Settings Center can be opened while the bar is not running; configuration files can still
 be edited. Runtime actions and live bar reloads require the mfutils desktop process to be active.
