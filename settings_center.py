@@ -85,8 +85,8 @@ class SettingsCenter(Gtk.Application):
             heading.add_css_class("settings-group")
             nav.append(heading)
             for domain in ids:
-                title = {"overview": "Overview", "profiles": "Profiles & backup"}.get(
-                    domain, store.DOMAIN_REGISTRY[domain][0])
+                title = ("Overview" if domain == "overview" else
+                         "Profiles & backup" if domain == "profiles" else store.DOMAIN_REGISTRY[domain][0])
                 button = Gtk.Button(label=title, has_frame=False, halign=Gtk.Align.FILL)
                 button.add_css_class("settings-nav")
                 button.connect("clicked", lambda _b, d=domain: self.show_page(d))
@@ -159,8 +159,8 @@ class SettingsCenter(Gtk.Application):
     def show_page(self, domain):
         self.current = domain
         self._clear_page()
-        title = {"overview": "Overview", "profiles": "Profiles & backup"}.get(
-            domain, store.DOMAIN_REGISTRY[domain][0])
+        title = ("Overview" if domain == "overview" else
+                 "Profiles & backup" if domain == "profiles" else store.DOMAIN_REGISTRY[domain][0])
         self.page_title.set_text(title)
         self.save_button.set_visible(domain not in ("overview", "profiles"))
         for key, button in self.nav_rows.items():
@@ -455,8 +455,8 @@ class SettingsCenter(Gtk.Application):
     def _filter_navigation(self, *_):
         query = self.search.get_text().strip().casefold()
         for domain, button in self.nav_rows.items():
-            title = {"overview": "Overview", "profiles": "Profiles & backup"}.get(
-                domain, store.DOMAIN_REGISTRY[domain][0])
+            title = ("Overview" if domain == "overview" else
+                     "Profiles & backup" if domain == "profiles" else store.DOMAIN_REGISTRY[domain][0])
             description = "" if domain in ("overview", "profiles") else store.DOMAIN_REGISTRY[domain][1]
             rows = self.field_rows.get(domain, [])
             matches = [row for row in rows if not query or query in getattr(row, "search_text", "")]
