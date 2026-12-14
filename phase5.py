@@ -213,10 +213,10 @@ class Phase5Services:
                 return "\\n".join(f"{key} = {value}" for key, value in data.get("bindings", {}).items()) or "No gesture bindings configured."
             except (OSError, tomllib.TOMLDecodeError) as exc:
                 return f"Could not read gesture config: {exc}"
-        if len(parts) != 2 or parts[0] != "set":
+        if len(parts) != 2 or parts[0] not in ("set", "remove"):
             return "usage: mfutils gesture [list|set swipe-up-3 COMMAND|remove swipe-up-3]"
         action, value = parts[1].split(maxsplit=1) if " " in parts[1] else (parts[1], "")
-        if not re.fullmatch(r"(swipe|pinch)-(up|down|left|right)-[3-5]", action):
+        if not re.fullmatch(r"(swipe|pinch)-(up|down|left|right|in|out)-[3-5]", action):
             return "Gesture name must look like swipe-up-3 or pinch-out-3."
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -224,7 +224,7 @@ class Phase5Services:
         except (OSError, tomllib.TOMLDecodeError) as exc:
             return f"Could not read gesture config: {exc}"
         bindings = data.setdefault("bindings", {})
-        if parts[1].startswith("remove "):
+        if parts[0] == "remove":
             bindings.pop(action, None)
         elif value:
             bindings[action] = value
@@ -290,6 +290,31 @@ class Phase5Services:
         refresh = Gtk.Button(label="Refresh display information")
         refresh.connect("clicked", lambda *_: self.display_label.set_text(self.displays()))
         root.append(refresh)
+
+
+        advanced_title = Gtk.Label(label="DISPLAY & INPUT MANAGEMENT", xalign=0)
+        advanced_title.add_css_class("mf3-title")
+        root.append(advanced_title)
+        display_entry = Gtk.Entry(placeholder_text="Output: eDP-1 --mode 1920x1080@60Hz --pos 0,0")
+        display_entry.set_hexpand(True)
+        display_button = Gtk.Button(label="Apply display settings")
+        display_button.connect("clicked", lambda *_: self._show_status(self.display_control(display_entry.get_text())))
+        root.append(display_entry); root.append(display_button)
+        brightness_entry = Gtk.Entry(placeholder_text="Brightness: list or set 60 [device]")
+        brightness_entry.set_hexpand(True)
+        brightness_button = Gtk.Button(label="Apply brightness")
+        brightness_button.connect("clicked", lambda *_: self._show_status(self.brightness(brightness_entry.get_text())))
+        root.append(brightness_entry); root.append(brightness_button)
+        icc_entry = Gtk.Entry(placeholder_text="ICC: devices, profiles, or assign DEVICE_ID PROFILE_ID")
+        icc_entry.set_hexpand(True)
+        icc_button = Gtk.Button(label="Manage ICC profiles")
+        icc_button.connect("clicked", lambda *_: self._show_status(self.icc(icc_entry.get_text())))
+        root.append(icc_entry); root.append(icc_button)
+        gesture_entry = Gtk.Entry(placeholder_text="Gesture: list, set swipe-up-3 COMMAND, remove swipe-up-3")
+        gesture_entry.set_hexpand(True)
+        gesture_button = Gtk.Button(label="Save gesture binding")
+        gesture_button.connect("clicked", lambda *_: self._show_status(self.gestures(gesture_entry.get_text())))
+        root.append(gesture_entry); root.append(gesture_button)
 
         lock = Gtk.Button(label="Lock session")
         lock.connect("clicked", lambda *_: self._show_status(self.lock()))
