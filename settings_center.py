@@ -375,7 +375,20 @@ class SettingsCenter(Gtk.Application):
             matches = [row for row in rows if not query or query in getattr(row, "search_text", "")]
             for row in rows:
                 row.set_visible(not query or query in getattr(row, "search_text", ""))
-            button.set_visible(not query or query in title.casefold() or query in description.casefold() or bool(matches))
+            indexed_match = False
+            if query and domain != "overview":
+                try:
+                    raw = store.read_domain(domain)
+                    if store.DOMAIN_REGISTRY[domain][3] == "css":
+                        indexed_match = query in raw.casefold()
+                    else:
+                        data = store.validate_domain(domain, raw)
+                        indexed = " ".join(".".join(path) for path, _value in _flatten(data)).casefold()
+                        indexed_match = query in indexed
+                except Exception:
+                    indexed_match = False
+            button.set_visible(not query or query in title.casefold() or query in description.casefold()
+                               or bool(matches) or indexed_match)
 
     def do_shutdown(self):
         if self.css_provider:
