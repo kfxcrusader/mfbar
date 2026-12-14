@@ -141,7 +141,7 @@ def validate_domain(domain: str, text: str) -> dict | str:
             "emoji": {"width": (240, 1200), "height": (200, 1200), "columns": (4, 16)},
             "keybinds": {"width": (240, 1600), "height": (240, 1600)},
             "osd": {"width": (160, 1200), "duration_ms": (500, 60000),
-                    "minimum_duration_ms": (100, 10000), "maximum_duration_ms": (500, 120000)},
+                    "minimum_duration_ms": (100, 10000), "maximum_duration_ms": (500, 120000), "top_margin": (0, 500)},
             "night_light": {"color_temperature": (1000, 10000)},
             "dynamic_island": {"width": (160, 1200), "height": (36, 300),
                                "duration_ms": (500, 30000), "top_margin": (0, 500)},
