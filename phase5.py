@@ -117,6 +117,137 @@ class Phase5Services:
         except OSError as exc:
             return f"Could not request session lock: {exc}"
 
+
+    def display_control(self, args):
+        """Apply a wlr-randr output change after strict argument validation."""
+        import re
+        import shlex
+        parts = shlex.split(args)
+        if len(parts) < 2:
+            return "usage: mfutils display OUTPUT --mode WxH[@HZ] [--pos X,Y] [--scale N] [--on|--off]"
+        output = parts.pop(0)
+        if not re.fullmatch(r"[A-Za-z0-9_.:-]+", output):
+            return "Invalid output name."
+        if not _which("wlr-randr"):
+            return "wlr-randr is not installed or Swindle does not expose wlr-output-management."
+        allowed = {"--mode", "--pos", "--scale"}
+        command = ["wlr-randr", "--output", output]
+        i = 0
+        while i < len(parts):
+            option = parts[i]
+            if option in ("--on", "--off"):
+                command.append(option); i += 1; continue
+            if option not in allowed or i + 1 >= len(parts):
+                return "Options: --mode WxH[@HZ], --pos X,Y, --scale N, --on, --off"
+            value = parts[i + 1]
+            if option == "--mode" and not re.fullmatch(r"\\d{2,5}x\\d{2,5}(@\\d+(\\.\\d+)?Hz)?", value):
+                return "Invalid mode. Example: --mode 1920x1080@60Hz"
+            if option == "--pos" and not re.fullmatch(r"-?\\d{1,5},-?\\d{1,5}", value):
+                return "Invalid position. Example: --pos 0,0"
+            if option == "--scale":
+                try:
+                    scale = float(value)
+                    if not 0.5 <= scale <= 4: raise ValueError()
+                except ValueError:
+                    return "Scale must be between 0.5 and 4."
+            command += [option, value]; i += 2
+        code, out, err = _run(command, timeout=10)
+        return out or err or ("Display updated." if code == 0 else "Display change failed.")
+
+    def brightness(self, args):
+        """Read or set a backlight device using brightnessctl."""
+        import re
+        parts = args.split()
+        if not _which("brightnessctl"):
+            return "brightnessctl is not installed. Install it with: sudo dnf install brightnessctl"
+        if not parts or parts[0] == "list":
+            code, out, err = _run(["brightnessctl", "--list"], timeout=5)
+            return out or err or "No backlight devices found."
+        if len(parts) not in (2, 3) or parts[0] != "set":
+            return "usage: mfutils brightness [list|set PERCENT [DEVICE]]"
+        if not re.fullmatch(r"\\d{1,3}%?", parts[1]):
+            return "Brightness must be a percentage from 0 to 100."
+        value = int(parts[1].rstrip("%"))
+        if not 0 <= value <= 100:
+            return "Brightness must be between 0 and 100."
+        device = parts[2] if len(parts) == 3 else None
+        if device and not re.fullmatch(r"[A-Za-z0-9_.-]+", device):
+            return "Invalid brightness device name."
+        command = ["brightnessctl"]
+        if device: command += ["-d", device]
+        command += ["set", f"{value}%"]
+        code, out, err = _run(command, timeout=8)
+        return out or err or ("Brightness updated." if code == 0 else "Brightness change failed.")
+
+    def icc(self, args):
+        """Inspect color devices/profiles and optionally assign an installed profile."""
+        import re
+        parts = args.split()
+        if not _which("colormgr"):
+            return "colormgr is unavailable. Install colord (sudo dnf install colord) and ensure its service is running."
+        if not parts or parts[0] in ("devices", "profiles"):
+            target = "devices" if not parts else parts[0]
+            code, out, err = _run(["colormgr", "get-" + target], timeout=10)
+            return out or err or f"No color {target} found."
+        if len(parts) == 3 and parts[0] == "assign":
+            device, profile = parts[1:]
+            if not re.fullmatch(r"[A-Za-z0-9_:/.-]+", device + profile):
+                return "Invalid colord device or profile identifier."
+            code, out, err = _run(["colormgr", "device-add-profile", device, profile], timeout=15)
+            return out or err or ("ICC profile assigned." if code == 0 else "Profile assignment failed.")
+        return "usage: mfutils icc [devices|profiles|assign DEVICE_ID PROFILE_ID]"
+
+    def gesture_config_path(self):
+        return Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "mfutils" / "gestures.toml"
+
+    def gestures(self, args):
+        """Maintain explicit user gesture bindings and optionally reload libinput-gestures."""
+        import re
+        import tomllib
+        path = self.gesture_config_path()
+        parts = args.split(maxsplit=1)
+        if not parts or parts[0] == "list":
+            if not path.exists(): return f"No gesture bindings configured. Create them with 'mfutils gesture set swipe-up-3 COMMAND'."
+            try:
+                data = tomllib.loads(path.read_text())
+                return "\\n".join(f"{key} = {value}" for key, value in data.get("bindings", {}).items()) or "No gesture bindings configured."
+            except (OSError, tomllib.TOMLDecodeError) as exc:
+                return f"Could not read gesture config: {exc}"
+        if len(parts) != 2 or parts[0] != "set":
+            return "usage: mfutils gesture [list|set swipe-up-3 COMMAND|remove swipe-up-3]"
+        action, value = parts[1].split(maxsplit=1) if " " in parts[1] else (parts[1], "")
+        if not re.fullmatch(r"(swipe|pinch)-(up|down|left|right)-[3-5]", action):
+            return "Gesture name must look like swipe-up-3 or pinch-out-3."
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            data = tomllib.loads(path.read_text()) if path.exists() else {"bindings": {}}
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            return f"Could not read gesture config: {exc}"
+        bindings = data.setdefault("bindings", {})
+        if parts[1].startswith("remove "):
+            bindings.pop(action, None)
+        elif value:
+            bindings[action] = value
+        else:
+            return "Provide a command for this gesture."
+        import json
+        body = "[bindings]\\n" + "".join(f"{json.dumps(k)} = {json.dumps(v)}\\n" for k, v in sorted(bindings.items()))
+        tmp = path.with_suffix(".toml.tmp")
+        tmp.write_text(body); os.replace(tmp, path)
+        if not _which("libinput-gestures-setup"):
+            return f"Saved {path}. Install libinput-gestures to activate bindings."
+        # Translate supported swipe mappings into libinput-gestures syntax.
+        lines = []
+        for key, command in bindings.items():
+            match = re.fullmatch(r"(swipe|pinch)-(up|down|left|right|in|out)-([3-5])", key)
+            if match:
+                kind, direction, fingers = match.groups()
+                lines.append(f"{kind} {direction} {fingers} {command}")
+        conf = Path.home() / ".config" / "libinput-gestures.conf"
+        conf.write_text("# Generated by mfutils from gestures.toml\\n" + "\\n".join(lines) + "\\n")
+        code, out, err = _run(["libinput-gestures-setup", "restart"], timeout=10)
+        return f"Saved {path}; " + (out or err or ("gesture daemon restarted." if code == 0 else "restart failed."))
+
     def open_window(self):
         if self.window:
             self.window.present()
