@@ -1,5 +1,5 @@
 """Config loading: config.toml (hand-edited) with settings.toml (written by the settings menu) layered on top."""
-import copy, json, os, re, tomllib
+import copy, json, os, re, tomllib, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mfutils")
@@ -86,21 +86,31 @@ def list_profiles():
                   if _safe_name(n) and os.path.isfile(os.path.join(PROFILES, n, "config.toml")))
 
 
+PROFILE_FILES = ("config.toml", "settings.toml", "widgets.toml", "desktop.toml",
+                 "gestures.toml", "keybinds.toml", "style.css")
+PROFILE_COMPLETE = ".mfutils-profile-complete"
+
+
 def save_profile(name, explicit=None):
     if not _safe_name(name):
         return "error: profile names may contain only letters, numbers, _ and -"
-    source = find("config.toml", explicit)
-    if not source:
+    source_config = find("config.toml", explicit)
+    if not source_config:
         return "error: no configuration file found"
     target = os.path.join(PROFILES, name)
     os.makedirs(target, exist_ok=True)
-    shutil.copy2(source, os.path.join(target, "config.toml"))
-    if os.path.isfile(SETTINGS):
-        shutil.copy2(SETTINGS, os.path.join(target, "settings.toml"))
-    else:
-        try: os.unlink(os.path.join(target, "settings.toml"))
-        except FileNotFoundError: pass
-    return f"saved profile '{name}'"
+    sources = { "config.toml": source_config }
+    sources.update({filename: os.path.join(CONF, filename) for filename in PROFILE_FILES if filename != "config.toml"})
+    for filename, source in sources.items():
+        destination = os.path.join(target, filename)
+        if os.path.isfile(source):
+            shutil.copy2(source, destination)
+        else:
+            try: os.unlink(destination)
+            except FileNotFoundError: pass
+    with open(os.path.join(target, PROFILE_COMPLETE), "w", encoding="utf-8") as marker:
+        marker.write("1\\n")
+    return f"saved complete profile '{name}'"
 
 
 def use_profile(name, explicit=None):
@@ -115,57 +125,35 @@ def use_profile(name, explicit=None):
     os.makedirs(target_dir, exist_ok=True)
     backup = os.path.join(PROFILES, f".backup-{int(time.time())}")
     os.makedirs(backup, exist_ok=True)
-    for filename in ("config.toml", "settings.toml"):
-        current = target_config if filename == "config.toml" else SETTINGS
-        if os.path.isfile(current):
-            shutil.copy2(current, os.path.join(backup, filename))
-    for filename in ("config.toml", "settings.toml"):
-        src, dst = os.path.join(source, filename), (target_config if filename == "config.toml" else SETTINGS)
-        if os.path.isfile(src):
-            tmp = dst + ".profile-tmp"
-            shutil.copy2(src, tmp)
-            os.replace(tmp, dst)
-        elif filename == "settings.toml":
-            try: os.unlink(dst)
+    complete = os.path.isfile(os.path.join(source, PROFILE_COMPLETE))
+    files = PROFILE_FILES if complete else ("config.toml", "settings.toml")
+    destinations = {filename: (target_config if filename == "config.toml" else os.path.join(CONF, filename))
+                    for filename in files}
+    # Back up every affected current file before changing anything.
+    for filename, destination in destinations.items():
+        if os.path.isfile(destination):
+            shutil.copy2(destination, os.path.join(backup, filename))
+    staged = []
+    try:
+        for filename, destination in destinations.items():
+            src = os.path.join(source, filename)
+            if os.path.isfile(src):
+                os.makedirs(os.path.dirname(destination), exist_ok=True)
+                fd, temporary = tempfile.mkstemp(prefix=".mfutils-profile-", dir=os.path.dirname(destination))
+                os.close(fd)
+                shutil.copy2(src, temporary)
+                staged.append((temporary, destination))
+        for temporary, destination in staged:
+            os.replace(temporary, destination)
+        if complete:
+            for filename, destination in destinations.items():
+                if not os.path.isfile(os.path.join(source, filename)):
+                    try: os.unlink(destination)
+                    except FileNotFoundError: pass
+    except Exception as exc:
+        for temporary, _destination in staged:
+            try: os.unlink(temporary)
             except FileNotFoundError: pass
-    return f"activated profile '{name}' (previous config backed up)"
+        return f"error: profile restore failed; previous files backed up in {backup}: {exc}"
+    return f"activated profile '{name}' (configuration backup: {backup})"
 
-
-def delete_profile(name):
-    if not _safe_name(name):
-        return "error: invalid profile name"
-    target = os.path.join(PROFILES, name)
-    if not os.path.isfile(os.path.join(target, "config.toml")):
-        return f"error: profile '{name}' does not exist"
-    shutil.rmtree(target)
-    return f"deleted profile '{name}'"
-
-
-def list_templates():
-    if not os.path.isdir(TEMPLATES):
-        return []
-    return sorted(os.path.splitext(n)[0] for n in os.listdir(TEMPLATES)
-                  if n.endswith(".toml") and os.path.isfile(os.path.join(TEMPLATES, n)))
-
-
-def use_template(name, explicit=None):
-    if not _safe_name(name):
-        return "error: invalid template name"
-    source = os.path.join(TEMPLATES, name + ".toml")
-    if not os.path.isfile(source):
-        return f"error: template '{name}' does not exist"
-    target_config = explicit or os.path.join(CONF, "config.toml")
-    target_dir = os.path.dirname(os.path.abspath(target_config))
-    os.makedirs(target_dir, exist_ok=True)
-    backup = os.path.join(target_dir, f"backup-{int(time.time())}")
-    os.makedirs(backup, exist_ok=True)
-    for filename in ("config.toml", "settings.toml"):
-        current = target_config if filename == "config.toml" else SETTINGS
-        if os.path.isfile(current):
-            shutil.copy2(current, os.path.join(backup, filename))
-    tmp = target_config + ".tmp"
-    shutil.copy2(source, tmp)
-    os.replace(tmp, target_config)
-    try: os.unlink(SETTINGS)
-    except FileNotFoundError: pass
-    return f"applied template '{name}' (previous config backed up in {backup})"
