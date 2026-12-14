@@ -66,6 +66,16 @@ class ConfigurationServiceTests(unittest.TestCase):
             finally:
                 service.CONF = old_conf
 
+    def test_shipped_service_defaults_are_valid(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        data = service.validate_domain("services", (root / "examples" / "services.toml").read_text())
+        self.assertEqual(data["night_light"]["color_temperature"], 4500)
+        self.assertEqual(data["clipboard"]["max_items"], 50)
+
+    def test_service_settings_reject_unsafe_numeric_ranges(self):
+        with self.assertRaises(ValueError):
+            service.validate_domain("services", "[notifications]\\nwidth = 20")
+
     def test_css_accepts_plain_text_and_rejects_nul(self):
         self.assertEqual(service.validate_domain("appearance", "window { color: white; }"),
                          "window { color: white; }")
