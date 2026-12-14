@@ -30,12 +30,13 @@ DOMAIN_REGISTRY = {
     "gestures": ("Touchpad gestures", "Gesture-to-command bindings.", "gestures.toml", "toml"),
     "keybinds": ("Keybinding reference", "Your personal keybinding cheatsheet.", "keybinds.toml", "toml"),
     "appearance": ("Custom CSS", "Advanced CSS overrides for the mfutils interface.", "style.css", "css"),
+    "services": ("Desktop services", "Notifications, launcher, clipboard, power menu, OSD and hardware helper defaults.", "services.toml", "toml"),
 }
 
 NAV_GROUPS = [
     ("General", ["overview"]),
     ("Desktop", ["bar", "widgets", "desktop"]),
-    ("Behavior", ["bar_overrides", "gestures", "keybinds"]),
+    ("Behavior", ["bar_overrides", "gestures", "keybinds", "services"]),
     ("Advanced", ["appearance"]),
 ]
 
@@ -128,6 +129,44 @@ def validate_domain(domain: str, text: str) -> dict | str:
         bindings = data.get("keybinds", data)
         if not isinstance(bindings, dict) or any(not isinstance(v, str) for v in bindings.values()):
             raise ValueError("Keybinding descriptions must be strings.")
+    elif domain == "services":
+        numeric = {
+            "notifications": {"width": (160, 1200), "timeout_ms": (500, 60000),
+                              "critical_timeout_ms": (500, 120000), "right_margin": (0, 500),
+                              "top_margin": (0, 500), "stack_gap": (0, 500)},
+            "launcher": {"width": (240, 1600), "height": (240, 1600)},
+            "clipboard": {"width": (240, 1600), "height": (240, 1600),
+                          "max_items": (1, 500), "max_item_characters": (100, 1000000),
+                          "poll_interval_seconds": (1, 60)},
+            "emoji": {"width": (240, 1200), "height": (200, 1200), "columns": (4, 16)},
+            "keybinds": {"width": (240, 1600), "height": (240, 1600)},
+            "osd": {"width": (160, 1200), "duration_ms": (500, 60000),
+                    "minimum_duration_ms": (100, 10000), "maximum_duration_ms": (500, 120000)},
+            "night_light": {"color_temperature": (1000, 10000)},
+            "dynamic_island": {"width": (160, 1200), "height": (36, 300),
+                               "duration_ms": (500, 30000), "top_margin": (0, 500)},
+            "wallpaper": {"transition_duration_seconds": (0, 30), "check_interval_seconds": (1, 300)},
+        }
+        for section, fields in numeric.items():
+            values = data.get(section, {})
+            if not isinstance(values, dict):
+                raise ValueError(f"[{section}] must be a table.")
+            for key, (low, high) in fields.items():
+                if key in values and (not isinstance(values[key], (int, float)) or
+                                      isinstance(values[key], bool) or not low <= values[key] <= high):
+                    raise ValueError(f"{section}.{key} must be between {low} and {high}.")
+        for section in ("power_menu", "screen_tools"):
+            if section in data and not isinstance(data[section], dict):
+                raise ValueError(f"[{section}] must be a table.")
+        if "confirm_actions" in data.get("power_menu", {}) and not isinstance(data["power_menu"]["confirm_actions"], bool):
+            raise ValueError("power_menu.confirm_actions must be true or false.")
+        for key in ("screenshot_directory", "recording_directory"):
+            value = data.get("screen_tools", {}).get(key)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"screen_tools.{key} must be a path string.")
+        transition = data.get("wallpaper", {}).get("transition_type")
+        if transition is not None and transition not in {"none", "simple", "fade", "wipe", "grow", "center"}:
+            raise ValueError("wallpaper.transition_type must be a supported swww transition.")
     return data
 
 
@@ -170,6 +209,10 @@ def save_many(changes: dict[str, str]) -> list[str]:
     """Validate all files first, then save each atomically with backups."""
     validate_all(changes)
     return [save_domain(domain, text) for domain, text in changes.items()]
+
+
+def load_domain(domain: str) -> dict | str:
+    return validate_domain(domain, read_domain(domain))
 
 
 def available_domains() -> list[dict]:
