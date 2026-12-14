@@ -50,7 +50,7 @@ class SettingsCenter(Gtk.Application):
         self.page_box = None
         self.status = None
         self.search = None
-        self.nav_rows = {}\n        self.field_rows = {}
+        self.nav_rows = {}\n        self.field_rows = {}\n        self.invalid_fields = set()
 
     def do_activate(self):
         if self.window:
@@ -233,7 +233,7 @@ class SettingsCenter(Gtk.Application):
             self.page_box.append(warning)
         self.domain_data[domain] = ("toml", copy.deepcopy(data))
         self.field_rows[domain] = []
-        card = self._card(title, description + f" File: {path}")
+        card = self._card(title, description + f" File: {path}. Saving the visual form rewrites this file; comments are not retained, and a backup is made first.")
         if not data:
             empty = Gtk.Label(label="This file is empty or has not been created yet.", xalign=0)
             empty.add_css_class("settings-muted")
@@ -256,7 +256,7 @@ class SettingsCenter(Gtk.Application):
 
         advanced = Gtk.Expander(label="Advanced TOML editor")
         advanced_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        hint = Gtk.Label(label="Direct editing is intended for advanced users. Saving this editor replaces the visual form for this section.", xalign=0, wrap=True)
+        hint = Gtk.Label(label="Direct editing is intended for advanced users. Saving this editor replaces the visual form for this section. TOML comments and formatting may be normalized when saving.", xalign=0, wrap=True)
         hint.add_css_class("settings-muted")
         advanced_box.append(hint)
         raw_view = Gtk.TextView(wrap_mode=Gtk.WrapMode.NONE, monospace=True)
@@ -302,8 +302,10 @@ class SettingsCenter(Gtk.Application):
                 try:
                     _set_path(d, p, json.loads(entry.get_text()))
                     entry.remove_css_class("error")
+                    self.invalid_fields.discard(id(entry))
                 except json.JSONDecodeError:
                     entry.add_css_class("error")
+                    self.invalid_fields.add(id(entry))
             control.connect("changed", update)
         control.set_size_request(240, -1)
         row.append(control)
@@ -314,6 +316,9 @@ class SettingsCenter(Gtk.Application):
         if domain == "overview":
             return
         kind, value = self.domain_data.get(domain, (None, None))
+        if self.invalid_fields:
+            self.status.set_text("Fix the highlighted JSON values before saving.")
+            return
         try:
             if kind == "css":
                 text = value.get_buffer().get_text(value.get_buffer().get_start_iter(), value.get_buffer().get_end_iter(), True)
