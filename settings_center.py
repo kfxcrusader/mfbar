@@ -527,13 +527,13 @@ class SettingsCenter(Gtk.Application):
             title = ("Overview" if domain == "overview" else
                      "Profiles & backup" if domain == "profiles" else
                      "Desktop tools" if domain == "tools" else store.DOMAIN_REGISTRY[domain][0])
-            description = "" if domain in ("overview", "profiles") else store.DOMAIN_REGISTRY[domain][1]
+            description = "" if domain in ("overview", "profiles", "tools") else store.DOMAIN_REGISTRY[domain][1]
             rows = self.field_rows.get(domain, [])
             matches = [row for row in rows if not query or query in getattr(row, "search_text", "")]
             for row in rows:
                 row.set_visible(not query or query in getattr(row, "search_text", ""))
             indexed_match = False
-            if query and domain not in ("overview", "profiles"):
+            if query and domain not in ("overview", "profiles", "tools"):
                 try:
                     raw = store.read_domain(domain)
                     if store.DOMAIN_REGISTRY[domain][3] == "css":
