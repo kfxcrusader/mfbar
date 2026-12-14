@@ -96,7 +96,7 @@ items = [{ type = "button", label = "Click" }]
 
     def test_visual_editor_serializer_quotes_widget_names(self):
         import tomllib
-        data = {"widgets": {"my widget": {"title": "A \\"quoted\\" title", "items": []}}}
+        data = {"widgets": {"my widget": {"title": "A \"quoted\" title", "items": []}}}
         decoded = tomllib.loads(widget_config.serialize(data))
         self.assertEqual(decoded["widgets"]["my widget"]["title"], 'A "quoted" title')
 
